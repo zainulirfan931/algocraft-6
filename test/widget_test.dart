@@ -25,14 +25,28 @@ void main() {
     expect(find.text('Beranda'), findsOneWidget);
   });
 
-  testWidgets('Level 6 dan 7 tersedia di daftar level', (
+  testWidgets('Level 1-14 tersedia di daftar level', (
     WidgetTester tester,
   ) async {
-    expect(kLevels.length, 7);
+    expect(kLevels.length, 14);
     expect(levelByNumber(6).title, 'Dinding Pertama');
     expect(levelByNumber(7).title, 'Sisa Rumah');
     expect(levelByNumber(6).hasBuild, isTrue);
     expect(levelByNumber(7).hasBuild, isTrue);
+
+    // Bab 2 (perulangan): level 8-14 dengan blok ulangi_blok di paletnya.
+    expect(levelByNumber(8).title, 'Mantra Perulangan');
+    expect(levelByNumber(14).title, 'Puncak Perulangan');
+    for (final lv in kLevels.where((l) => l.number >= 8)) {
+      expect(lv.palette.any((p) => p.startsWith('ulang')), isTrue,
+          reason: 'level ${lv.number} harus punya blok perulangan');
+      // Kapasitas selalu lebih kecil dari jalur manual terpendek, jadi
+      // perulangan menjadi keharusan di seluruh bab 2.
+      expect(lv.capacity, lessThan(lv.par * 2));
+    }
+    expect(levelByNumber(14).hasBuild, isTrue);
+    expect(levelByNumber(10).hasTree, isTrue);
+    expect(levelByNumber(11).hasSheep, isTrue);
   });
 
   /// Menambahkan balok lewat palet (palet selalu setelah panel kode,

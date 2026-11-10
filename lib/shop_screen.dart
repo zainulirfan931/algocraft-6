@@ -560,7 +560,10 @@ const _kShopTabs = <_ShopTab>[
 /// Halaman Toko Kostum dengan layout portrait:
 /// header → judul → preview karakter → tab kategori → katalog 2 kolom.
 class CustomizeScreen extends StatefulWidget {
-  const CustomizeScreen({super.key});
+  /// Berpindah tab dari dalam Toko (mis. membuka Profil).
+  final ValueChanged<int> onTab;
+
+  const CustomizeScreen({required this.onTab, super.key});
   @override
   State<CustomizeScreen> createState() => _CustomizeScreenState();
 }
@@ -612,7 +615,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
   void _snack(String message, Color color) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
+        content: AppText(message),
         backgroundColor: color,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
@@ -726,7 +729,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text(
+                              const AppText(
                                 'Preview Karakter',
                                 style: TextStyle(
                                   color: Colors.white,
@@ -735,7 +738,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              Text(
+                              AppText(
                                 '${_selected.name} • ${_selected.category.label}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -774,11 +777,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                             CustomPaint(painter: _PreviewBackdropPainter()),
                             Padding(
                               padding: const EdgeInsets.all(10),
-                              child: CustomPaint(
-                                painter: _ShopAvatarPainter(
-                                  equipped: previewSet,
-                                ),
-                              ),
+                              child: CharacterPreview(equipped: previewSet),
                             ),
                           ],
                         ),
@@ -801,7 +800,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
+                          child: AppText(
                             worn
                                 ? 'Kostum ini sedang dipakai.'
                                 : owned
@@ -850,7 +849,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
         children: [
           Icon(item.category.icon, size: 11, color: item.accentColor),
           const SizedBox(width: 4),
-          Text(
+          AppText(
             item.name,
             style: const TextStyle(
               color: Colors.white,
@@ -991,7 +990,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
           ),
           const SizedBox(width: 6),
           if (compact)
-            Text(
+            AppText(
               _groupNum(value),
               style: const TextStyle(
                 color: Colors.white,
@@ -1004,7 +1003,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                AppText(
                   label,
                   style: const TextStyle(
                     color: C.dim,
@@ -1015,7 +1014,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
+                AppText(
                   _groupNum(value),
                   style: const TextStyle(
                     color: Colors.white,
@@ -1049,7 +1048,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
 
   Widget _profileButton() {
     return GestureDetector(
-      onTap: () => _snack('Halo, AlgoCoder! 👋', C.navyCard2),
+      onTap: () => widget.onTab(3),
       child: Container(
         width: 36,
         height: 36,
@@ -1113,7 +1112,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                AppText(
                   'Toko Kostum',
                   style: TextStyle(
                     color: Colors.white,
@@ -1124,7 +1123,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                   ),
                 ),
                 SizedBox(height: 4),
-                Text(
+                AppText(
                   'Kustomisasi karaktermu dengan gaya terbaik!',
                   maxLines: 2,
                   style: TextStyle(
@@ -1208,7 +1207,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                             color: C.cyanSoft,
                           ),
                           const SizedBox(width: 4),
-                          Text(
+                          AppText(
                             selected.category.label.toUpperCase(),
                             style: const TextStyle(
                               color: C.cyanSoft,
@@ -1228,9 +1227,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                 bottom: 58,
                 left: 10,
                 right: 10,
-                child: CustomPaint(
-                  painter: _ShopAvatarPainter(equipped: previewSet),
-                ),
+                child: CharacterPreview(equipped: previewSet),
               ),
               Positioned(
                 left: 14,
@@ -1243,7 +1240,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
+                          AppText(
                             selected.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1255,7 +1252,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                             ),
                           ),
                           const SizedBox(height: 3),
-                          Text(
+                          AppText(
                             owned
                                 ? (worn
                                       ? 'Sedang dipakai'
@@ -1274,7 +1271,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                     ),
                     if (worn) ...[
                       Tooltip(
-                        message: 'Lepas kostum',
+                        message: AppLang.instance.translate('Lepas kostum'),
                         child: GestureDetector(
                           onTap: () => _unequip(selected),
                           child: Container(
@@ -1326,7 +1323,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
         children: [
           Icon(icon, size: 12, color: color),
           const SizedBox(width: 4),
-          Text(
+          AppText(
             label,
             style: TextStyle(
               color: color,
@@ -1355,7 +1352,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
           children: [
             Icon(Icons.visibility_rounded, size: 15, color: C.cyan),
             SizedBox(width: 5),
-            Text(
+            AppText(
               'Preview',
               style: TextStyle(
                 color: C.cyan,
@@ -1419,7 +1416,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                       color: active ? C.navyDeep : C.dim,
                     ),
                     const SizedBox(width: 5),
-                    Text(
+                    AppText(
                       tab.label,
                       style: TextStyle(
                         color: active ? C.navyDeep : C.muted,
@@ -1444,7 +1441,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
       child: Row(
         children: [
           const Expanded(
-            child: Text(
+            child: AppText(
               'Katalog Kostum',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -1463,7 +1460,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
               borderRadius: BorderRadius.circular(7),
               border: Border.all(color: C.cyan.withValues(alpha: .3)),
             ),
-            child: Text(
+            child: AppText(
               '$count ITEM',
               style: const TextStyle(
                 color: C.cyan,
@@ -1568,7 +1565,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                   children: [
                     SizedBox(
                       height: 28,
-                      child: Text(
+                      child: AppText(
                         item.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -1581,7 +1578,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
+                    AppText(
                       item.category.label.toUpperCase(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1606,7 +1603,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                         ),
                         const SizedBox(width: 3),
                         Expanded(
-                          child: Text(
+                          child: AppText(
                             owned
                                 ? (worn ? 'Dipakai' : 'Dimiliki')
                                 : _groupNum(item.price),
@@ -1651,7 +1648,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
           ),
         ],
       ),
-      child: Text(
+      child: AppText(
         badge.toUpperCase(),
         style: TextStyle(
           color: exclusive ? Colors.white : C.navyDeep,
@@ -1691,7 +1688,7 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
               ? Border.all(color: C.cyan.withValues(alpha: .35))
               : null,
         ),
-        child: Text(
+        child: AppText(
           label,
           style: TextStyle(
             color: owned && worn ? C.cyan : C.navyDeep,
@@ -3662,1894 +3659,4 @@ class _CostumeArtPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _CostumeArtPainter oldDelegate) =>
       oldDelegate.item.id != item.id;
-}
-
-// ============================================================
-// AVATAR VOXEL UNTUK PREVIEW
-// ============================================================
-
-class _ShopAvatarPainter extends CustomPainter {
-  final Map<CostumeCategory, CostumeItem> equipped;
-  const _ShopAvatarPainter({required this.equipped});
-
-  CostumeItem? get _baju => equipped[CostumeCategory.baju];
-  CostumeItem? get _topi => equipped[CostumeCategory.topi];
-  CostumeItem? get _sepatu => equipped[CostumeCategory.sepatu];
-  CostumeItem? get _syal => equipped[CostumeCategory.syal];
-  CostumeItem? get _sayap => equipped[CostumeCategory.sayap];
-  CostumeItem? get _aksesoris => equipped[CostumeCategory.aksesoris];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
-    final scale = math.min(size.width / 340, size.height / 270);
-    canvas.save();
-    canvas.translate(size.width / 2, size.height * .95);
-    canvas.scale(scale);
-    _paintAvatar(canvas);
-    canvas.restore();
-  }
-
-  void _paintAvatar(Canvas canvas) {
-    final baju = _baju;
-    final topi = _topi;
-    final sepatu = _sepatu;
-    final syal = _syal;
-    final sayap = _sayap;
-    final akses = _aksesoris;
-
-    final shirt = baju?.baseColor ?? C.navyCard2;
-    final accent = baju?.accentColor ?? C.cyan;
-
-    _paintGlow(canvas, const Offset(0, -44), 72, C.cyan, opacity: .1);
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(0, -3), width: 104, height: 18),
-      Paint()..color = Colors.black.withValues(alpha: .4),
-    );
-    canvas.drawOval(
-      Rect.fromCenter(center: const Offset(0, -4), width: 74, height: 10),
-      Paint()..color = C.cyan.withValues(alpha: .16),
-    );
-
-    if (sayap != null) _paintWings(canvas, sayap);
-    if (baju?.variant == 9) _paintCape(canvas, shirt, accent);
-    if (akses?.variant == 2) _paintBackpackBack(canvas, akses!);
-
-    _paintLegs(canvas);
-    _paintShoes(canvas, sepatu);
-    _paintArms(canvas, baju, akses);
-
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-38, -150, 38, -64),
-      C.navyCard2,
-      radius: 4,
-      depth: 3,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-34, -146, 34, -70),
-      C.navyDeep,
-      radius: 4,
-      depth: 2,
-    );
-
-    _paintShirt(canvas, shirt, accent, baju?.variant ?? -1);
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-34, -80, 34, -71),
-      C.navyDeep,
-      radius: 2,
-      depth: 2,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-6, -79, 6, -72),
-      accent,
-      radius: 2,
-      depth: 1,
-    );
-
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-13, -162, 13, -148),
-      C.navyCard2,
-      radius: 2,
-      depth: 2,
-    );
-    if (syal != null) _paintScarf(canvas, syal);
-
-    _paintHead(canvas, akses);
-    if (akses?.variant == 1) _paintHeadphones(canvas, akses!);
-    if (topi != null) _paintHat(canvas, topi);
-    if (akses != null) _paintAccessoryFront(canvas, akses);
-
-    if (topi == null) {
-      _drawSparkle(
-        canvas,
-        const Offset(-86, -186),
-        4.2,
-        C.cyanSoft,
-        opacity: .6,
-      );
-      _drawSparkle(canvas, const Offset(88, -108), 3.2, C.gold, opacity: .6);
-    }
-    _drawSparkle(canvas, const Offset(92, -176), 2.6, accent, opacity: .5);
-  }
-
-  // ── KAKI & SEPATU ─────────────────────────────────────────
-  void _paintLegs(Canvas canvas) {
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-28, -72, -8, -16),
-      C.navyCard2,
-      radius: 3,
-      depth: 3,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(8, -72, 28, -16),
-      C.navyCard2,
-      radius: 3,
-      depth: 3,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-27, -54, -9, -48),
-      C.cyan.withValues(alpha: .5),
-      radius: 1,
-      depth: 0,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(9, -54, 27, -48),
-      C.cyan.withValues(alpha: .5),
-      radius: 1,
-      depth: 0,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-27, -34, -9, -29),
-      C.navyLine,
-      radius: 1,
-      depth: 0,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(9, -34, 27, -29),
-      C.navyLine,
-      radius: 1,
-      depth: 0,
-    );
-  }
-
-  void _paintShoes(Canvas canvas, CostumeItem? item) {
-    final base = item?.baseColor ?? C.navyCard2;
-    final accent = item?.accentColor ?? C.cyan;
-    final v = item?.variant ?? -1;
-
-    if (v == 3 || v == 4 || v == 7) {
-      _paintGlow(
-        canvas,
-        const Offset(0, -8),
-        44,
-        accent,
-        opacity: v == 3 ? .35 : .18,
-      );
-    }
-
-    _paintShoeSide(canvas, -36, -4, base, accent, v, true);
-    _paintShoeSide(canvas, 4, 36, base, accent, v, false);
-
-    if (v == 3) {
-      canvas.drawPath(
-        Path()
-          ..moveTo(-36, -14)
-          ..lineTo(-51, -8)
-          ..lineTo(-36, -2)
-          ..close(),
-        Paint()..color = _darken(base, .1),
-      );
-      canvas.drawPath(
-        Path()
-          ..moveTo(36, -14)
-          ..lineTo(51, -8)
-          ..lineTo(36, -2)
-          ..close(),
-        Paint()..color = _darken(base, .1),
-      );
-      _paintGlow(canvas, const Offset(-20, 3), 12, C.orange, opacity: .7);
-      _paintGlow(canvas, const Offset(20, 3), 12, C.orange, opacity: .7);
-      canvas.drawPath(
-        Path()
-          ..moveTo(-27, -1)
-          ..lineTo(-20, 12)
-          ..lineTo(-13, -1)
-          ..close(),
-        Paint()..color = C.orange,
-      );
-      canvas.drawPath(
-        Path()
-          ..moveTo(13, -1)
-          ..lineTo(20, 12)
-          ..lineTo(27, -1)
-          ..close(),
-        Paint()..color = C.orange,
-      );
-      canvas.drawPath(
-        Path()
-          ..moveTo(-24, -1)
-          ..lineTo(-20, 7)
-          ..lineTo(-16, -1)
-          ..close(),
-        Paint()..color = C.gold,
-      );
-      canvas.drawPath(
-        Path()
-          ..moveTo(16, -1)
-          ..lineTo(20, 7)
-          ..lineTo(24, -1)
-          ..close(),
-        Paint()..color = C.gold,
-      );
-    }
-
-    if (v == 6) {
-      final spike = Paint()..color = _lighten(base, .25);
-      for (final x in <double>[-31, -17, 17, 31]) {
-        canvas.drawPath(
-          Path()
-            ..moveTo(x, -18)
-            ..lineTo(x + (x < 0 ? -5 : 5), -32)
-            ..lineTo(x + (x < 0 ? 8 : -8), -18)
-            ..close(),
-          spike,
-        );
-      }
-    }
-  }
-
-  void _paintShoeSide(
-    Canvas canvas,
-    double left,
-    double right,
-    Color base,
-    Color accent,
-    int v,
-    bool leftFoot,
-  ) {
-    _drawBlock(
-      canvas,
-      Rect.fromLTRB(left, -18, right, 0),
-      base,
-      radius: 4,
-      depth: 3,
-    );
-    _drawBlock(
-      canvas,
-      Rect.fromLTRB(left, -5, right, 0),
-      _darken(base, .4),
-      radius: 2,
-      depth: 1,
-    );
-    final toeLeft = leftFoot ? left + 2 : right - 15;
-    _drawBlock(
-      canvas,
-      Rect.fromLTRB(toeLeft, -14, toeLeft + 13, -5),
-      _lighten(base, .1),
-      radius: 3,
-      depth: 1,
-    );
-
-    if (v == 1) {
-      _drawBlock(
-        canvas,
-        Rect.fromLTRB(left + 2, -31, right - 2, -16),
-        _darken(base, .08),
-        radius: 3,
-        depth: 2,
-      );
-      for (var i = 0; i < 3; i++) {
-        canvas.drawLine(
-          Offset(left + 5, -28.0 + i * 5),
-          Offset(right - 5, -31.0 + i * 5),
-          Paint()
-            ..color = accent.withValues(alpha: .75)
-            ..strokeWidth = 1.4,
-        );
-      }
-    } else if (v == 2) {
-      for (var i = 0; i < 2; i++) {
-        canvas.drawLine(
-          Offset(left + 2, -15.0 + i * 6),
-          Offset(right - 2, -11.0 + i * 6),
-          Paint()
-            ..color = accent.withValues(alpha: .7)
-            ..strokeWidth = 2,
-        );
-      }
-    } else if (v == 4) {
-      _drawBlock(
-        canvas,
-        Rect.fromLTRB(left + 3, -12, right - 3, -9),
-        accent,
-        radius: 1,
-        depth: 0,
-      );
-      _paintGlow(
-        canvas,
-        Offset((left + right) / 2, -10),
-        16,
-        accent,
-        opacity: .25,
-      );
-    } else if (v == 5) {
-      for (var i = 0; i < 2; i++) {
-        _drawBlock(
-          canvas,
-          Rect.fromLTRB(left + 2, -16.0 + i * 6, right - 2, -13.0 + i * 6),
-          accent,
-          radius: 1,
-          depth: 0,
-        );
-      }
-      _drawBlock(
-        canvas,
-        Rect.fromLTRB(left + 4, -18, left + 10, -12),
-        accent,
-        radius: 1,
-        depth: 1,
-      );
-    } else if (v == 7) {
-      _drawBlock(
-        canvas,
-        Rect.fromLTRB(left + 3, -12, right - 3, -9),
-        accent,
-        radius: 1,
-        depth: 0,
-      );
-      _drawSparkle(canvas, Offset((left + right) / 2, -13), 2.4, accent);
-    } else {
-      _drawBlock(
-        canvas,
-        Rect.fromLTRB(left + 2, -12, right - 2, -9),
-        accent,
-        radius: 1,
-        depth: 0,
-      );
-      _drawBlock(
-        canvas,
-        Rect.fromLTRB(left + 2, -16, left + 12, -13),
-        _lighten(base, .22),
-        radius: 1,
-        depth: 0,
-      );
-    }
-  }
-
-  // ── LENGAN & TORSO ────────────────────────────────────────
-  void _paintArms(Canvas canvas, CostumeItem? baju, CostumeItem? akses) {
-    final sleeve = baju?.baseColor ?? C.navyCard2;
-    final vest = baju?.variant == 5;
-    _paintArm(canvas, -58, -38, sleeve, vest);
-    _paintArm(canvas, 38, 58, sleeve, vest);
-
-    if (akses?.variant == 3) {
-      _drawBlock(
-        canvas,
-        const Rect.fromLTRB(-61, -98, -39, -86),
-        akses!.baseColor,
-        radius: 3,
-        depth: 2,
-      );
-      _drawBlock(
-        canvas,
-        const Rect.fromLTRB(-59, -96, -41, -88),
-        C.navyDeep,
-        radius: 2,
-        depth: 1,
-      );
-      _paintGlow(
-        canvas,
-        const Offset(-50, -92),
-        7,
-        akses.accentColor,
-        opacity: .55,
-      );
-      canvas.drawCircle(
-        const Offset(-50, -92),
-        3.2,
-        Paint()..color = akses.accentColor,
-      );
-      canvas.drawLine(
-        const Offset(-50, -92),
-        const Offset(-50, -96),
-        Paint()
-          ..color = Colors.white.withValues(alpha: .8)
-          ..strokeWidth = 1,
-      );
-    }
-  }
-
-  void _paintArm(
-    Canvas canvas,
-    double left,
-    double right,
-    Color sleeve,
-    bool vest,
-  ) {
-    _drawBlock(
-      canvas,
-      Rect.fromLTRB(left, -112, right, -80),
-      C.navyCard2,
-      radius: 2,
-      depth: 2,
-    );
-    _drawBlock(
-      canvas,
-      Rect.fromLTRB(left, -146, right, -112),
-      vest ? C.navyCard2 : sleeve,
-      radius: 2,
-      depth: 2.5,
-    );
-    _drawBlock(
-      canvas,
-      Rect.fromLTRB(left, -146, right, -136),
-      vest ? C.navyCard2 : _lighten(sleeve, .08),
-      radius: 3,
-      depth: 2,
-    );
-    _drawBlock(
-      canvas,
-      Rect.fromLTRB(left + 2, -80, right - 2, -70),
-      C.navyCard2,
-      radius: 3,
-      depth: 2,
-    );
-    _drawBlock(
-      canvas,
-      Rect.fromLTRB(left + 3, -86, right - 3, -82),
-      C.navyLine,
-      radius: 1,
-      depth: 0,
-    );
-  }
-
-  void _paintShirt(Canvas canvas, Color base, Color accent, int v) {
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-34, -146, 34, -70),
-      base,
-      radius: 3,
-      depth: 3,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-34, -146, 34, -138),
-      _lighten(base, .07),
-      radius: 3,
-      depth: 2,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-17, -151, 17, -141),
-      _darken(base, .2),
-      radius: 3,
-      depth: 2,
-    );
-    if (v < 0) {
-      _drawBlock(
-        canvas,
-        const Rect.fromLTRB(-20, -132, 20, -98),
-        C.navyDeep,
-        radius: 5,
-        depth: 2,
-      );
-      _paintGlow(canvas, const Offset(0, -115), 14, C.cyan, opacity: .4);
-      canvas.drawCircle(const Offset(0, -115), 5, Paint()..color = C.cyan);
-      _drawBlock(
-        canvas,
-        const Rect.fromLTRB(-4, -127, 4, -123),
-        C.cyan,
-        radius: 1,
-        depth: 0,
-      );
-      _drawBlock(
-        canvas,
-        const Rect.fromLTRB(-4, -119, 4, -115),
-        C.cyan,
-        radius: 1,
-        depth: 0,
-      );
-      return;
-    }
-
-    switch (v) {
-      case 0:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-12, -132, 12, -108),
-          accent,
-          radius: 5,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-8, -128, 8, -112),
-          _darken(base, .28),
-          radius: 3,
-          depth: 1,
-        );
-        canvas.drawLine(
-          const Offset(-4, -120),
-          const Offset(4, -120),
-          Paint()
-            ..color = Colors.white.withValues(alpha: .85)
-            ..strokeWidth = 1.8,
-        );
-      case 1:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-2, -140, 2, -74),
-          _darken(base, .35),
-          radius: 1,
-          depth: 0,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-28, -98, -16, -94),
-          accent,
-          radius: 1,
-          depth: 0,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(16, -98, 28, -94),
-          accent,
-          radius: 1,
-          depth: 0,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-6, -127, 6, -121),
-          _lighten(accent, .18),
-          radius: 2,
-          depth: 1,
-        );
-        canvas.drawCircle(const Offset(0, -110), 2.5, Paint()..color = accent);
-      case 2:
-        canvas.drawPath(
-          Path()
-            ..moveTo(-34, -116)
-            ..lineTo(34, -132)
-            ..lineTo(34, -122)
-            ..lineTo(-34, -106)
-            ..close(),
-          Paint()..color = accent.withValues(alpha: .88),
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-34, -84, 34, -76),
-          C.navyDeep,
-          radius: 2,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-7, -83, 7, -77),
-          accent,
-          radius: 1,
-          depth: 1,
-        );
-        canvas.drawCircle(
-          const Offset(-20, -110),
-          3,
-          Paint()..color = _lighten(accent, .25),
-        );
-      case 3:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-23, -138, 23, -98),
-          _lighten(base, .12),
-          radius: 4,
-          depth: 3,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-18, -134, 18, -102),
-          _darken(base, .2),
-          radius: 3,
-          depth: 2,
-        );
-        _paintGlow(canvas, const Offset(0, -118), 12, accent, opacity: .55);
-        canvas.drawCircle(const Offset(0, -118), 5, Paint()..color = accent);
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-56, -151, -34, -136),
-          _lighten(base, .06),
-          radius: 4,
-          depth: 3,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(34, -151, 56, -136),
-          _lighten(base, .06),
-          radius: 4,
-          depth: 3,
-        );
-        canvas.drawLine(
-          const Offset(-50, -144),
-          const Offset(-40, -144),
-          Paint()
-            ..color = accent
-            ..strokeWidth = 2,
-        );
-        canvas.drawLine(
-          const Offset(40, -144),
-          const Offset(50, -144),
-          Paint()
-            ..color = accent
-            ..strokeWidth = 2,
-        );
-      case 4:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-31, -164, 31, -142),
-          base,
-          radius: 6,
-          depth: 3,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-18, -98, 18, -78),
-          _darken(base, .24),
-          radius: 4,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-8, -140, -6, -116),
-          accent,
-          radius: 1,
-          depth: 0,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(6, -140, 8, -116),
-          accent,
-          radius: 1,
-          depth: 0,
-        );
-        canvas.drawCircle(const Offset(-7, -114), 2, Paint()..color = accent);
-        canvas.drawCircle(const Offset(7, -114), 2, Paint()..color = accent);
-      case 5:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-24, -142, 24, -74),
-          _darken(base, .45),
-          radius: 3,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-30, -146, -23, -72),
-          accent,
-          radius: 2,
-          depth: 1,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(23, -146, 30, -72),
-          accent,
-          radius: 2,
-          depth: 1,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-12, -134, 12, -118),
-          _lighten(accent, .12),
-          radius: 3,
-          depth: 1,
-        );
-      case 6:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-34, -74, 34, -52),
-          base,
-          radius: 3,
-          depth: 3,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-34, -84, 34, -75),
-          _darken(base, .35),
-          radius: 2,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-7, -83, 7, -76),
-          accent,
-          radius: 1,
-          depth: 1,
-        );
-        canvas.drawLine(
-          const Offset(-28, -142),
-          const Offset(-10, -88),
-          Paint()
-            ..color = accent.withValues(alpha: .45)
-            ..strokeWidth = 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-34, -56, 34, -52),
-          accent.withValues(alpha: .45),
-          radius: 1,
-          depth: 0,
-        );
-      case 7:
-        canvas.drawPath(
-          Path()
-            ..moveTo(-30, -146)
-            ..lineTo(-4, -112)
-            ..lineTo(-20, -92)
-            ..close(),
-          Paint()..color = _darken(base, .28),
-        );
-        canvas.drawPath(
-          Path()
-            ..moveTo(30, -146)
-            ..lineTo(4, -112)
-            ..lineTo(20, -92)
-            ..close(),
-          Paint()..color = _darken(base, .28),
-        );
-        canvas.drawPath(
-          Path()
-            ..moveTo(-12, -141)
-            ..lineTo(0, -124)
-            ..lineTo(12, -141)
-            ..close(),
-          Paint()..color = _lighten(base, .45),
-        );
-        canvas.drawPath(
-          Path()
-            ..moveTo(0, -132)
-            ..lineTo(5, -122)
-            ..lineTo(0, -110)
-            ..lineTo(-5, -122)
-            ..close(),
-          Paint()..color = accent,
-        );
-        for (var y = -104.0; y < -82; y += 8) {
-          canvas.drawCircle(
-            Offset(0, y),
-            1.5,
-            Paint()..color = _lighten(base, .4),
-          );
-        }
-      case 8:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-34, -132, 34, -126),
-          accent,
-          radius: 1,
-          depth: 0,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-34, -104, 34, -98),
-          accent,
-          radius: 1,
-          depth: 0,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-7, -122, 5, -118),
-          accent,
-          radius: 1,
-          depth: 0,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(1, -118, 5, -108),
-          accent,
-          radius: 1,
-          depth: 0,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-7, -112, 5, -108),
-          accent,
-          radius: 1,
-          depth: 0,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-7, -118, -3, -112),
-          accent,
-          radius: 1,
-          depth: 0,
-        );
-      case 9:
-        _paintGlow(canvas, const Offset(0, -145), 14, accent, opacity: .5);
-        canvas.drawCircle(const Offset(0, -145), 4, Paint()..color = accent);
-        canvas.drawPath(
-          Path()
-            ..moveTo(-20, -140)
-            ..lineTo(0, -116)
-            ..lineTo(20, -140),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = accent.withValues(alpha: .6),
-        );
-    }
-
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-34, -73, 34, -70),
-      accent.withValues(alpha: .65),
-      radius: 1,
-      depth: 0,
-    );
-  }
-
-  // ── CAPE, WINGS, BACKPACK ─────────────────────────────────
-  void _paintCape(Canvas canvas, Color base, Color accent) {
-    final cape = Path()
-      ..moveTo(-28, -148)
-      ..lineTo(28, -148)
-      ..lineTo(55, -38)
-      ..lineTo(18, -52)
-      ..lineTo(0, -32)
-      ..lineTo(-18, -52)
-      ..lineTo(-55, -38)
-      ..close();
-    _drawVoxelPath(canvas, cape, _darken(base, .08), depth: 4);
-    canvas.drawPath(
-      Path()
-        ..moveTo(-52, -40)
-        ..lineTo(-18, -52)
-        ..lineTo(0, -34)
-        ..lineTo(18, -52)
-        ..lineTo(52, -40),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..color = accent.withValues(alpha: .55),
-    );
-  }
-
-  void _paintWings(Canvas canvas, CostumeItem item) {
-    final base = item.baseColor;
-    final accent = item.accentColor;
-    final v = item.variant;
-
-    _paintGlow(
-      canvas,
-      const Offset(0, -128),
-      72,
-      accent,
-      opacity: v == 3 || v == 0 || v == 5 ? .3 : .15,
-    );
-
-    Path wing;
-    if (v == 0) {
-      wing = Path()
-        ..moveTo(-28, 2)
-        ..quadraticBezierTo(-72, -30, -102, -6)
-        ..quadraticBezierTo(-88, 8, -100, 24)
-        ..quadraticBezierTo(-76, 22, -82, 44)
-        ..quadraticBezierTo(-54, 32, -36, 40)
-        ..close();
-    } else if (v == 2) {
-      wing = Path()
-        ..moveTo(-28, 2)
-        ..lineTo(-104, -34)
-        ..lineTo(-112, -18)
-        ..lineTo(-90, 0)
-        ..lineTo(-108, 16)
-        ..lineTo(-84, 26)
-        ..lineTo(-94, 44)
-        ..lineTo(-60, 32)
-        ..lineTo(-36, 42)
-        ..close();
-    } else if (v == 4) {
-      wing = Path()
-        ..moveTo(-28, 2)
-        ..lineTo(-92, -26)
-        ..lineTo(-98, -8)
-        ..lineTo(-78, 2)
-        ..lineTo(-94, 20)
-        ..lineTo(-72, 30)
-        ..lineTo(-80, 44)
-        ..lineTo(-48, 32)
-        ..lineTo(-36, 40)
-        ..close();
-    } else {
-      wing = Path()
-        ..moveTo(-28, 2)
-        ..lineTo(-100, -30)
-        ..lineTo(-108, -14)
-        ..lineTo(-88, 0)
-        ..lineTo(-106, 14)
-        ..lineTo(-84, 28)
-        ..lineTo(-92, 46)
-        ..lineTo(-60, 34)
-        ..lineTo(-36, 42)
-        ..close();
-    }
-
-    for (final side in const [-1, 1]) {
-      canvas.save();
-      canvas.translate(0, -128);
-      if (side == 1) canvas.scale(-1, 1);
-      _drawVoxelPath(canvas, wing, base, depth: 4);
-
-      final line = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..color = accent.withValues(alpha: .82);
-      canvas.drawLine(const Offset(-34, 4), const Offset(-96, -22), line);
-      canvas.drawLine(const Offset(-33, 14), const Offset(-90, 2), line);
-      canvas.drawLine(const Offset(-34, 24), const Offset(-76, 20), line);
-      canvas.drawCircle(const Offset(-100, -24), 2.2, Paint()..color = accent);
-
-      if (v == 4) {
-        for (var i = 0; i < 3; i++) {
-          canvas.drawCircle(
-            Offset(-68.0 + i * 10, -6.0 + i * 12),
-            2,
-            Paint()..color = accent,
-          );
-        }
-      } else if (v == 5) {
-        _drawSparkle(canvas, const Offset(-70, -4), 2.4, accent);
-        _drawSparkle(canvas, const Offset(-82, 24), 2, accent);
-      }
-      canvas.restore();
-    }
-
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-13, -142, 13, -112),
-      C.navyCard2,
-      radius: 4,
-      depth: 3,
-    );
-    _paintGlow(canvas, const Offset(0, -127), 12, accent, opacity: .55);
-    final gem = Path()
-      ..moveTo(0, -136)
-      ..lineTo(8, -127)
-      ..lineTo(0, -116)
-      ..lineTo(-8, -127)
-      ..close();
-    _drawVoxelPath(canvas, gem, accent, depth: 3);
-  }
-
-  void _paintBackpackBack(Canvas canvas, CostumeItem item) {
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-45, -142, 45, -76),
-      item.baseColor,
-      radius: 5,
-      depth: 3,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-50, -122, -39, -84),
-      _darken(item.baseColor, .12),
-      radius: 3,
-      depth: 2,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(39, -122, 50, -84),
-      _darken(item.baseColor, .12),
-      radius: 3,
-      depth: 2,
-    );
-    final handle = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
-      ..strokeCap = StrokeCap.round
-      ..color = _darken(item.baseColor, .2);
-    canvas.drawArc(
-      const Rect.fromLTRB(-18, -154, 18, -136),
-      math.pi,
-      math.pi,
-      false,
-      handle,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-46, -104, -39, -98),
-      item.accentColor,
-      radius: 1,
-      depth: 1,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(39, -104, 46, -98),
-      item.accentColor,
-      radius: 1,
-      depth: 1,
-    );
-  }
-
-  // ── SYAL ──────────────────────────────────────────────────
-  void _paintScarf(Canvas canvas, CostumeItem item) {
-    final base = item.baseColor;
-    final accent = item.accentColor;
-    final v = item.variant;
-
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-30, -160, 30, -146),
-      base,
-      radius: 4,
-      depth: 2,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(17, -158, 32, -142),
-      base,
-      radius: 3,
-      depth: 2,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(16, -146, 28, -106),
-      base,
-      radius: 3,
-      depth: 2,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(27, -146, 39, -112),
-      _darken(base, .12),
-      radius: 3,
-      depth: 2,
-    );
-
-    final stripe = Paint()..color = accent.withValues(alpha: .9);
-    canvas.drawRect(const Rect.fromLTRB(-30, -154, 30, -150), stripe);
-    canvas.drawRect(const Rect.fromLTRB(16, -136, 28, -132), stripe);
-    canvas.drawRect(const Rect.fromLTRB(27, -128, 39, -124), stripe);
-
-    if (v == 1) {
-      final dot = Paint()..color = Colors.white.withValues(alpha: .7);
-      canvas.drawCircle(const Offset(-18, -154), 2, dot);
-      canvas.drawCircle(const Offset(4, -154), 2, dot);
-      canvas.drawCircle(const Offset(22, -136), 2, dot);
-      canvas.drawCircle(const Offset(33, -120), 2, dot);
-    } else if (v == 2 || v == 5) {
-      _paintGlow(canvas, const Offset(0, -150), 30, accent, opacity: .28);
-      _drawSparkle(canvas, const Offset(-24, -152), 3, accent);
-      _drawSparkle(canvas, const Offset(32, -120), 2.5, accent);
-    } else if (v == 3) {
-      _paintGlow(canvas, const Offset(0, -150), 28, accent, opacity: .3);
-      canvas.drawLine(
-        const Offset(16, -144),
-        const Offset(16, -108),
-        Paint()
-          ..color = accent
-          ..strokeWidth = 2,
-      );
-    } else if (v == 4) {
-      final scale = Paint()..color = accent.withValues(alpha: .8);
-      for (var y = -146.0; y < -112; y += 8) {
-        canvas.drawCircle(Offset(22, y), 2, scale);
-        canvas.drawCircle(Offset(33, y), 2, scale);
-      }
-    }
-
-    for (var i = 0; i < 3; i++) {
-      canvas.drawLine(
-        Offset(17.0 + i * 4, -106),
-        Offset(16.0 + i * 4, -100),
-        Paint()
-          ..color = accent.withValues(alpha: .7)
-          ..strokeWidth = 1.4,
-      );
-      canvas.drawLine(
-        Offset(29.0 + i * 4, -112),
-        Offset(28.0 + i * 4, -106),
-        Paint()
-          ..color = accent.withValues(alpha: .7)
-          ..strokeWidth = 1.4,
-      );
-    }
-
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(22, -148, 28, -142),
-      accent,
-      radius: 1,
-      depth: 1,
-    );
-  }
-
-  // ── KEPALA & WAJAH ────────────────────────────────────────
-  void _paintHead(Canvas canvas, CostumeItem? akses) {
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-32, -208, 32, -154),
-      C.navyCard2,
-      radius: 5,
-      depth: 4,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-28, -204, 28, -196),
-      _lighten(C.navyCard2, .12),
-      radius: 3,
-      depth: 1,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-24, -198, 24, -170),
-      C.navyDeep,
-      radius: 5,
-      depth: 1,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-22, -196, 22, -172),
-      const Color(0xFF07142C),
-      radius: 4,
-      depth: 0,
-    );
-
-    _paintGlow(canvas, const Offset(-12, -188), 7, C.cyan, opacity: .5);
-    _paintGlow(canvas, const Offset(12, -188), 7, C.cyan, opacity: .5);
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-15, -193, -9, -183),
-      C.cyan,
-      radius: 2,
-      depth: 0,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(9, -193, 15, -183),
-      C.cyan,
-      radius: 2,
-      depth: 0,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-6, -178, -2, -175),
-      C.cyanSoft,
-      radius: 1,
-      depth: 0,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(2, -178, 6, -175),
-      C.cyanSoft,
-      radius: 1,
-      depth: 0,
-    );
-
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-37, -192, -32, -172),
-      C.navyCard2,
-      radius: 2,
-      depth: 1,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(32, -192, 37, -172),
-      C.navyCard2,
-      radius: 2,
-      depth: 1,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(16, -224, 20, -208),
-      C.navyCard2,
-      radius: 1,
-      depth: 1,
-    );
-    _paintGlow(canvas, const Offset(18, -226), 6, C.cyan, opacity: .6);
-    canvas.drawCircle(const Offset(18, -226), 3, Paint()..color = C.cyan);
-
-    if (akses?.variant == 5) {
-      _drawBlock(
-        canvas,
-        const Rect.fromLTRB(-24, -184, 24, -164),
-        akses!.baseColor,
-        radius: 5,
-        depth: 2,
-      );
-      _drawBlock(
-        canvas,
-        const Rect.fromLTRB(-18, -178, -4, -170),
-        _darken(akses.baseColor, .22),
-        radius: 4,
-        depth: 1,
-      );
-      _drawBlock(
-        canvas,
-        const Rect.fromLTRB(4, -178, 18, -170),
-        _darken(akses.baseColor, .22),
-        radius: 4,
-        depth: 1,
-      );
-      canvas.drawCircle(
-        const Offset(-11, -174),
-        3,
-        Paint()..color = akses.accentColor,
-      );
-      canvas.drawCircle(
-        const Offset(11, -174),
-        3,
-        Paint()..color = akses.accentColor,
-      );
-      canvas.drawLine(
-        const Offset(-24, -176),
-        const Offset(-36, -180),
-        Paint()
-          ..color = akses.accentColor.withValues(alpha: .75)
-          ..strokeWidth = 2,
-      );
-      canvas.drawLine(
-        const Offset(24, -176),
-        const Offset(36, -180),
-        Paint()
-          ..color = akses.accentColor.withValues(alpha: .75)
-          ..strokeWidth = 2,
-      );
-    }
-  }
-
-  void _paintHeadphones(Canvas canvas, CostumeItem item) {
-    final band = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..strokeCap = StrokeCap.round
-      ..color = item.baseColor;
-    canvas.drawArc(
-      const Rect.fromLTRB(-38, -226, 38, -172),
-      math.pi * 1.05,
-      math.pi * .9,
-      false,
-      band,
-    );
-    canvas.drawArc(
-      const Rect.fromLTRB(-38, -226, 38, -172),
-      math.pi * 1.08,
-      math.pi * .84,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round
-        ..color = _lighten(item.baseColor, .3),
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-45, -196, -32, -170),
-      item.baseColor,
-      radius: 5,
-      depth: 3,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(32, -196, 45, -170),
-      item.baseColor,
-      radius: 5,
-      depth: 3,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(-43, -192, -34, -174),
-      item.accentColor,
-      radius: 4,
-      depth: 1,
-    );
-    _drawBlock(
-      canvas,
-      const Rect.fromLTRB(34, -192, 43, -174),
-      item.accentColor,
-      radius: 4,
-      depth: 1,
-    );
-    _paintGlow(
-      canvas,
-      const Offset(0, -206),
-      28,
-      item.accentColor,
-      opacity: .16,
-    );
-  }
-
-  // ── TOPI ──────────────────────────────────────────────────
-  void _paintHat(Canvas canvas, CostumeItem item) {
-    final base = item.baseColor;
-    final accent = item.accentColor;
-    final v = item.variant;
-
-    switch (v) {
-      case 0:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-42, -204, 42, -196),
-          _darken(base, .2),
-          radius: 3,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-30, -230, 30, -202),
-          base,
-          radius: 4,
-          depth: 3,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-30, -212, 30, -204),
-          accent,
-          radius: 1,
-          depth: 1,
-        );
-        canvas.drawCircle(
-          const Offset(0, -219),
-          5,
-          Paint()..color = _lighten(accent, .1),
-        );
-        canvas.drawCircle(
-          const Offset(0, -219),
-          2.4,
-          Paint()..color = _darken(base, .25),
-        );
-      case 1:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-30, -238, -10, -212),
-          base,
-          radius: 10,
-          depth: 3,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-18, -242, 6, -212),
-          base,
-          radius: 12,
-          depth: 3,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-2, -238, 20, -212),
-          base,
-          radius: 10,
-          depth: 3,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-30, -216, 30, -204),
-          _lighten(base, .05),
-          radius: 3,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-30, -212, 30, -207),
-          accent,
-          radius: 1,
-          depth: 1,
-        );
-      case 2:
-        _drawVoxelPath(
-          canvas,
-          Path()
-            ..moveTo(-36, -204)
-            ..quadraticBezierTo(-36, -244, 0, -244)
-            ..quadraticBezierTo(36, -244, 36, -204)
-            ..close(),
-          base,
-          depth: 4,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-38, -212, 38, -194),
-          accent.withValues(alpha: .68),
-          radius: 9,
-          depth: 2,
-        );
-        canvas.drawLine(
-          const Offset(-30, -206),
-          const Offset(-2, -206),
-          Paint()
-            ..color = Colors.white.withValues(alpha: .75)
-            ..strokeWidth = 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-42, -208, -34, -194),
-          _darken(base, .16),
-          radius: 2,
-          depth: 1,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(34, -208, 42, -194),
-          _darken(base, .16),
-          radius: 2,
-          depth: 1,
-        );
-      case 3:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-30, -222, 30, -208),
-          base,
-          radius: 3,
-          depth: 3,
-        );
-        for (final prong in <Path>[
-          Path()
-            ..moveTo(-30, -220)
-            ..lineTo(-24, -246)
-            ..lineTo(-16, -220)
-            ..close(),
-          Path()
-            ..moveTo(-16, -220)
-            ..lineTo(0, -250)
-            ..lineTo(16, -220)
-            ..close(),
-          Path()
-            ..moveTo(16, -220)
-            ..lineTo(24, -246)
-            ..lineTo(30, -220)
-            ..close(),
-        ]) {
-          _drawVoxelPath(canvas, prong, base, depth: 3);
-          canvas.drawCircle(
-            Offset(prong.getBounds().center.dx, prong.getBounds().top + 5),
-            2.5,
-            Paint()..color = accent,
-          );
-        }
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-27, -215, 27, -210),
-          accent,
-          radius: 1,
-          depth: 1,
-        );
-      case 4:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-40, -208, 38, -200),
-          _darken(base, .24),
-          radius: 3,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-30, -230, 30, -206),
-          base,
-          radius: 4,
-          depth: 3,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-30, -218, 30, -210),
-          accent,
-          radius: 1,
-          depth: 1,
-        );
-        canvas.drawCircle(
-          const Offset(0, -231),
-          4,
-          Paint()..color = _lighten(base, .25),
-        );
-        canvas.drawPath(
-          Path()
-            ..moveTo(-18, -216)
-            ..lineTo(0, -208)
-            ..lineTo(18, -216),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = accent,
-        );
-      case 5:
-        _drawVoxelPath(
-          canvas,
-          Path()
-            ..moveTo(-32, -204)
-            ..quadraticBezierTo(-34, -238, 0, -240)
-            ..quadraticBezierTo(34, -238, 32, -204)
-            ..close(),
-          base,
-          depth: 4,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-34, -214, 34, -202),
-          accent,
-          radius: 3,
-          depth: 2,
-        );
-        _paintGlow(canvas, const Offset(0, -242), 10, accent, opacity: .5);
-        canvas.drawCircle(const Offset(0, -242), 6, Paint()..color = accent);
-        canvas.drawCircle(
-          const Offset(0, -242),
-          3,
-          Paint()..color = _lighten(accent, .35),
-        );
-        for (var x = -22.0; x < 24; x += 11) {
-          canvas.drawLine(
-            Offset(x, -226),
-            Offset(x, -214),
-            Paint()
-              ..color = _lighten(base, .25).withValues(alpha: .55)
-              ..strokeWidth = 1.4,
-          );
-        }
-      case 6:
-        final band = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 7
-          ..strokeCap = StrokeCap.round
-          ..color = base;
-        canvas.drawArc(
-          const Rect.fromLTRB(-38, -242, 38, -192),
-          math.pi * 1.05,
-          math.pi * .9,
-          false,
-          band,
-        );
-        canvas.drawArc(
-          const Rect.fromLTRB(-38, -242, 38, -192),
-          math.pi * 1.08,
-          math.pi * .84,
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.5
-            ..strokeCap = StrokeCap.round
-            ..color = _lighten(base, .25),
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-46, -204, -33, -176),
-          base,
-          radius: 5,
-          depth: 3,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(33, -204, 46, -176),
-          base,
-          radius: 5,
-          depth: 3,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-44, -200, -35, -180),
-          accent,
-          radius: 4,
-          depth: 1,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(35, -200, 44, -180),
-          accent,
-          radius: 4,
-          depth: 1,
-        );
-        canvas.drawLine(
-          const Offset(42, -184),
-          const Offset(22, -168),
-          Paint()
-            ..color = _lighten(base, .22)
-            ..strokeWidth = 3,
-        );
-        canvas.drawCircle(const Offset(21, -167), 3.5, Paint()..color = accent);
-      case 7:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-30, -222, 30, -208),
-          _darken(base, .1),
-          radius: 3,
-          depth: 3,
-        );
-        _drawVoxelPath(
-          canvas,
-          Path()
-            ..moveTo(-30, -220)
-            ..lineTo(-48, -246)
-            ..lineTo(-16, -224)
-            ..close(),
-          base,
-          depth: 3,
-        );
-        _drawVoxelPath(
-          canvas,
-          Path()
-            ..moveTo(30, -220)
-            ..lineTo(48, -246)
-            ..lineTo(16, -224)
-            ..close(),
-          base,
-          depth: 3,
-        );
-        _drawVoxelPath(
-          canvas,
-          Path()
-            ..moveTo(-12, -220)
-            ..lineTo(0, -248)
-            ..lineTo(12, -220)
-            ..close(),
-          base,
-          depth: 3,
-        );
-        _paintGlow(canvas, const Offset(0, -218), 18, accent, opacity: .5);
-        canvas.drawCircle(const Offset(0, -218), 5, Paint()..color = accent);
-        canvas.drawCircle(
-          const Offset(-39, -242),
-          2.5,
-          Paint()..color = accent,
-        );
-        canvas.drawCircle(const Offset(39, -242), 2.5, Paint()..color = accent);
-      case 8:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-34, -222, 34, -204),
-          _darken(base, .12),
-          radius: 4,
-          depth: 3,
-        );
-        _paintGlow(canvas, const Offset(0, -213), 28, accent, opacity: .55);
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-29, -218, 29, -208),
-          accent,
-          radius: 3,
-          depth: 1,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-38, -222, -31, -204),
-          _darken(base, .2),
-          radius: 2,
-          depth: 1,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(31, -222, 38, -204),
-          _darken(base, .2),
-          radius: 2,
-          depth: 1,
-        );
-        canvas.drawLine(
-          const Offset(-20, -214),
-          const Offset(20, -214),
-          Paint()
-            ..color = Colors.white.withValues(alpha: .7)
-            ..strokeWidth = 1.5,
-        );
-      case 9:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-40, -208, 40, -198),
-          _darken(base, .22),
-          radius: 3,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-30, -248, 30, -206),
-          base,
-          radius: 3,
-          depth: 4,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-30, -220, 30, -211),
-          accent,
-          radius: 1,
-          depth: 1,
-        );
-        canvas.drawLine(
-          const Offset(-26, -244),
-          const Offset(-26, -212),
-          Paint()
-            ..color = _lighten(base, .3).withValues(alpha: .55)
-            ..strokeWidth = 1.5,
-        );
-        _drawSparkle(canvas, const Offset(36, -236), 3.5, accent);
-    }
-  }
-
-  // ── AKSESORIS DEPAN ──────────────────────────────────────
-  void _paintAccessoryFront(Canvas canvas, CostumeItem item) {
-    switch (item.variant) {
-      case 0:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-22, -198, -4, -182),
-          _darken(item.baseColor, .05),
-          radius: 4,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(4, -198, 22, -182),
-          _darken(item.baseColor, .05),
-          radius: 4,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-20, -196, -6, -184),
-          item.accentColor.withValues(alpha: .28),
-          radius: 3,
-          depth: 0,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(6, -196, 20, -184),
-          item.accentColor.withValues(alpha: .28),
-          radius: 3,
-          depth: 0,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-4, -192, 4, -188),
-          item.accentColor,
-          radius: 1,
-          depth: 1,
-        );
-        canvas.drawLine(
-          const Offset(-22, -190),
-          const Offset(-36, -194),
-          Paint()
-            ..color = item.accentColor
-            ..strokeWidth = 2,
-        );
-        canvas.drawLine(
-          const Offset(22, -190),
-          const Offset(36, -194),
-          Paint()
-            ..color = item.accentColor
-            ..strokeWidth = 2,
-        );
-      case 2:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-24, -146, -14, -82),
-          item.baseColor,
-          radius: 3,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(14, -146, 24, -82),
-          item.baseColor,
-          radius: 3,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-24, -120, -14, -114),
-          item.accentColor,
-          radius: 1,
-          depth: 1,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(14, -120, 24, -114),
-          item.accentColor,
-          radius: 1,
-          depth: 1,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-22, -98, -16, -92),
-          item.accentColor,
-          radius: 1,
-          depth: 1,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(16, -98, 22, -92),
-          item.accentColor,
-          radius: 1,
-          depth: 1,
-        );
-      case 4:
-        _paintGlow(
-          canvas,
-          const Offset(0, -119),
-          15,
-          item.accentColor,
-          opacity: .45,
-        );
-        final gem = Path()
-          ..moveTo(0, -132)
-          ..lineTo(9, -121)
-          ..lineTo(0, -108)
-          ..lineTo(-9, -121)
-          ..close();
-        _drawVoxelPath(canvas, gem, item.baseColor, depth: 3);
-        canvas.drawPath(
-          Path()
-            ..moveTo(0, -132)
-            ..lineTo(0, -108)
-            ..lineTo(-9, -121)
-            ..close(),
-          Paint()..color = _lighten(item.baseColor, .22).withValues(alpha: .6),
-        );
-        canvas.drawLine(
-          const Offset(0, -128),
-          const Offset(0, -114),
-          Paint()
-            ..color = Colors.white.withValues(alpha: .75)
-            ..strokeWidth = 1.2,
-        );
-      case 5:
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-25, -184, 25, -164),
-          item.baseColor,
-          radius: 5,
-          depth: 2,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(-19, -178, -5, -170),
-          _darken(item.baseColor, .2),
-          radius: 4,
-          depth: 1,
-        );
-        _drawBlock(
-          canvas,
-          const Rect.fromLTRB(5, -178, 19, -170),
-          _darken(item.baseColor, .2),
-          radius: 4,
-          depth: 1,
-        );
-        canvas.drawCircle(
-          const Offset(-12, -174),
-          3,
-          Paint()..color = item.accentColor,
-        );
-        canvas.drawCircle(
-          const Offset(12, -174),
-          3,
-          Paint()..color = item.accentColor,
-        );
-        canvas.drawLine(
-          const Offset(-25, -176),
-          const Offset(-37, -180),
-          Paint()
-            ..color = item.accentColor.withValues(alpha: .75)
-            ..strokeWidth = 2,
-        );
-        canvas.drawLine(
-          const Offset(25, -176),
-          const Offset(37, -180),
-          Paint()
-            ..color = item.accentColor.withValues(alpha: .75)
-            ..strokeWidth = 2,
-        );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ShopAvatarPainter oldDelegate) {
-    if (oldDelegate.equipped.length != equipped.length) return true;
-    for (final category in CostumeCategory.values) {
-      if (oldDelegate.equipped[category]?.id != equipped[category]?.id) {
-        return true;
-      }
-    }
-    return false;
-  }
 }

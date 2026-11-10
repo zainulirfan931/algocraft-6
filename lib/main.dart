@@ -4,18 +4,25 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'app_lang.dart';
 import 'game_audio.dart';
 import 'game_progress.dart';
 
 part 'arena_visuals.dart';
+part 'profile_screen.dart';
+part 'settings_screen.dart';
 part 'shop_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  AppLang.instance.init(); // bahasa tampilan (Indonesia / English)
   GameAudio.instance.init(); // musik latar + preferensi suara
   GameProgress.instance.init(); // progres bintang/XP/koin
   runApp(const AlgoCraftApp());
 }
+
+/// Versi aplikasi yang ditampilkan di Pengaturan.
+const String kAppVersion = '1.2.0';
 
 /// Pemisah ribuan gaya Indonesia: 1450 → "1.450".
 String _groupNum(int n) {
@@ -94,16 +101,19 @@ class C {
 class AlgoCraftApp extends StatelessWidget {
   const AlgoCraftApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'AlgoCraft',
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      useMaterial3: true,
-      scaffoldBackgroundColor: C.darkBg,
-      colorScheme: ColorScheme.fromSeed(seedColor: C.green),
-      fontFamily: 'Roboto',
+  Widget build(BuildContext context) => AppLangScope(
+    notifier: AppLang.instance.changes,
+    child: MaterialApp(
+      title: 'AlgoCraft',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        scaffoldBackgroundColor: C.darkBg,
+        colorScheme: ColorScheme.fromSeed(seedColor: C.green),
+        fontFamily: 'Roboto',
+      ),
+      home: const MainShell(),
     ),
-    home: const MainShell(),
   );
 }
 
@@ -152,7 +162,8 @@ class _MainShellState extends State<MainShell> {
     final pages = [
       HomeScreen(onTab: (i) => setState(() => index = i)),
       const LevelMapScreen(),
-      const CustomizeScreen(),
+      CustomizeScreen(onTab: (i) => setState(() => index = i)),
+      ProfileScreen(onTab: (i) => setState(() => index = i)),
     ];
 
     return Scaffold(
@@ -218,6 +229,7 @@ class _MainShellState extends State<MainShell> {
                     _navItem(0, Icons.home_rounded, 'Beranda'),
                     _navItem(1, Icons.map_rounded, 'Peta'),
                     _navItem(2, Icons.storefront_rounded, 'Toko'),
+                    _navItem(3, Icons.person_rounded, 'Profil'),
                   ],
                 ),
               ),
@@ -248,7 +260,7 @@ class _MainShellState extends State<MainShell> {
             children: [
               Icon(ic, size: 20, color: active ? C.cyan : C.dim),
               const SizedBox(height: 3),
-              Text(
+              AppText(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -311,7 +323,7 @@ class BigButton extends StatelessWidget {
           ],
           // Flexible + ellipsis: label panjang tetap muat walau font fallback
           Flexible(
-            child: Text(
+            child: AppText(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -347,7 +359,7 @@ class StatChip extends StatelessWidget {
       children: [
         Icon(icon, color: color, size: 15),
         const SizedBox(width: 5),
-        Text(
+        AppText(
           text,
           style: const TextStyle(
             fontWeight: FontWeight.w900,
@@ -388,7 +400,7 @@ class BlockTile extends StatelessWidget {
           Icon(icon, color: Colors.white, size: 16),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(
+            child: AppText(
               text,
               style: const TextStyle(
                 color: Colors.white,
@@ -413,7 +425,7 @@ class HomeScreen extends StatelessWidget {
   void _snack(BuildContext c, String m) {
     ScaffoldMessenger.of(c).showSnackBar(
       SnackBar(
-        content: Text(m),
+        content: AppText(m),
         backgroundColor: C.navyCard2,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
@@ -422,12 +434,59 @@ class HomeScreen extends StatelessWidget {
   }
 
   void _startMission(BuildContext c) {
-    Navigator.push(c, playfulRoute(ChallengeScreen(level: kLevels[0])));
+    // Lanjutkan dari level belum selesai pertama (atau level pertama).
+    final next = kLevels.firstWhere(
+      (l) => GameProgress.instance.starsOf(l.number) == 0,
+      orElse: () => kLevels.first,
+    );
+    Navigator.push(c, playfulRoute(ChallengeScreen(level: next)));
   }
 
   /// Jumlah level yang sudah selesai (dapat minimal 1 bintang).
   int get _doneLevels =>
       kLevels.where((l) => GameProgress.instance.starsOf(l.number) > 0).length;
+
+  /// Persentase level yang sudah selesai, 0-100.
+  int get _pctDone => kLevels.isEmpty
+      ? 0
+      : ((_doneLevels / kLevels.length) * 100).round();
+
+  /// Nomor level pertama/terakhir bab [bab] (bab 1 = level 1-7,
+  /// bab 2 = level 8-14, dst).
+  int _babFirstLevel(int bab) => 1 + (bab - 1) * 7;
+  int _babLastLevel(int bab) => bab * 7;
+
+  /// Jumlah level bab [bab] yang sudah selesai.
+  int _babDone(int bab) => kLevels
+      .where(
+        (l) =>
+            l.number >= _babFirstLevel(bab) &&
+            l.number <= _babLastLevel(bab) &&
+            GameProgress.instance.starsOf(l.number) > 0,
+      )
+      .length;
+
+  /// Total level dalam bab [bab].
+  int _babTotal(int bab) => kLevels
+      .where(
+        (l) => l.number >= _babFirstLevel(bab) && l.number <= _babLastLevel(bab),
+      )
+      .length;
+
+  /// Level lanjutan bab [bab]: level belum selesai pertama, atau level
+  /// pertama bab itu kalau semuanya sudah tuntas.
+  MissionLevel _babNext(int bab) {
+    final pool = kLevels
+        .where(
+          (l) => l.number >= _babFirstLevel(bab) && l.number <= _babLastLevel(bab),
+        )
+        .toList();
+    if (pool.isEmpty) return kLevels.first;
+    for (final l in pool) {
+      if (GameProgress.instance.starsOf(l.number) == 0) return l;
+    }
+    return pool.first;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -445,7 +504,10 @@ class HomeScreen extends StatelessWidget {
                 const SizedBox(height: 22),
                 _welcome(),
                 const SizedBox(height: 20),
-                _missionCard(context),
+                ValueListenableBuilder<int>(
+                  valueListenable: GameProgress.instance.changes,
+                  builder: (_, _, _) => _missionCard(context),
+                ),
                 const SizedBox(height: 26),
                 ValueListenableBuilder<int>(
                   valueListenable: GameProgress.instance.changes,
@@ -453,8 +515,6 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 _communityCard(),
-                const SizedBox(height: 14),
-                _soundCard(),
               ],
             ),
           ),
@@ -486,7 +546,7 @@ class HomeScreen extends StatelessWidget {
             ),
             child: ValueListenableBuilder<int>(
               valueListenable: GameProgress.instance.changes,
-              builder: (_, _, _) => Text(
+              builder: (_, _, _) => AppText(
                 '${GameProgress.instance.xp} XP',
                 style: const TextStyle(
                   color: Colors.white,
@@ -509,18 +569,10 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
           const Spacer(),
-          ValueListenableBuilder<int>(
-            valueListenable: GameAudio.instance.changes,
-            builder: (c, _, _) => _roundIcon(
-              GameAudio.instance.soundOn
-                  ? Icons.volume_up_rounded
-                  : Icons.volume_off_rounded,
-              () => GameAudio.instance.setSoundOn(!GameAudio.instance.soundOn),
-            ),
-          ),
+          _roundIcon(Icons.settings_rounded, () => showSettingsSheet(c)),
           const SizedBox(width: 9),
           GestureDetector(
-            onTap: () => onTab(2),
+            onTap: () => onTab(3),
             child: Container(
               width: 36,
               height: 36,
@@ -565,7 +617,7 @@ class HomeScreen extends StatelessWidget {
         children: [
           Icon(ic, size: 14, color: col),
           const SizedBox(width: 4),
-          Text(
+          AppText(
             txt,
             style: const TextStyle(
               color: Colors.white,
@@ -652,7 +704,7 @@ class HomeScreen extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: const Text(
+                child: const AppText(
                   'KODI - Sobat Robot',
                   style: TextStyle(
                     color: C.navyDeep,
@@ -674,7 +726,7 @@ class HomeScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        const AppText(
           'Halo Sobat Kode! 🚀',
           style: TextStyle(
             fontSize: 23,
@@ -684,7 +736,7 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Text(
+        AppText(
           'Pulau logika menunggumu. Siap melanjutkan petualangan algoritma hari ini?',
           style: const TextStyle(
             fontSize: 12.5,
@@ -750,7 +802,7 @@ class HomeScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    const AppText(
                       'MISI AKTIF',
                       style: TextStyle(
                         fontSize: 10,
@@ -760,15 +812,25 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 3),
-                    Text(
-                      'Level ${kLevels[0].number}: Menuju Kambing',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                      ),
+                    Builder(
+                      builder: (_) {
+                        // Misi aktif = level belum selesai pertama, jadi
+                        // kartu ini selalu menampilkan kelanjutan petualangan.
+                        final next = kLevels.firstWhere(
+                          (l) => GameProgress.instance.starsOf(l.number) == 0,
+                          orElse: () => kLevels.last,
+                        );
+                        return AppText(
+                          'Level ${next.number}: ${next.title}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -780,9 +842,9 @@ class HomeScreen extends StatelessWidget {
                   color: C.orangePop.withValues(alpha: .16),
                   borderRadius: BorderRadius.circular(9),
                 ),
-                child: const Text(
-                  '85% Selesai',
-                  style: TextStyle(
+                child: AppText(
+                  '$_pctDone% Selesai',
+                  style: const TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w900,
                     color: C.orangePop,
@@ -792,7 +854,7 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 16),
-          _bar(.85),
+          _bar(kLevels.isEmpty ? 0 : _doneLevels / kLevels.length),
           const SizedBox(height: 16),
           BigButton(
             'LANJUTKAN MISI SEKARANG',
@@ -833,70 +895,6 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  // ── KARTU SUARA (on/off + volume) ──
-  Widget _soundCard() {
-    return ValueListenableBuilder<int>(
-      valueListenable: GameAudio.instance.changes,
-      builder: (context, _, _) {
-        final audio = GameAudio.instance;
-        final pct = (audio.volume * 100).round();
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
-          decoration: BoxDecoration(
-            color: C.navyCard,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: C.navyLine),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => GameAudio.instance.setSoundOn(!audio.soundOn),
-                    child: Icon(
-                      audio.soundOn
-                          ? Icons.volume_up_rounded
-                          : Icons.volume_off_rounded,
-                      size: 20,
-                      color: audio.soundOn ? C.cyan : Colors.white38,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text(
-                      'Musik & Suara',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '$pct%',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: C.cyanSoft,
-                    ),
-                  ),
-                ],
-              ),
-              Slider(
-                value: audio.volume,
-                onChanged: (v) => GameAudio.instance.setVolume(v),
-                activeColor: C.cyan,
-                inactiveColor: C.navyCard2,
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   // ── PROGRES BELAJAR ──
   Widget _learningProgress(BuildContext c) {
     return Column(
@@ -919,7 +917,7 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             const Flexible(
-              child: Text(
+              child: AppText(
                 'Progres Belajar',
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -942,9 +940,9 @@ class HomeScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: C.navyLine),
                 ),
-                child: const Text(
-                  '12 / 15',
-                  style: TextStyle(
+                child: AppText(
+                  '$_doneLevels / ${kLevels.length}',
+                  style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
                     color: C.cyanSoft,
@@ -963,82 +961,178 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _chapterUnlocked(BuildContext c) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: C.navyCard,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: C.navyLine),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .28),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        c,
+        playfulRoute(ChallengeScreen(level: _babNext(1))),
       ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              _chapterBadge(Icons.directions_walk_rounded, C.green),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'BAB 1',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w900,
-                        color: C.cyan,
-                        letterSpacing: 1,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: C.navyCard,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: C.navyLine),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: .28),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                _chapterBadge(Icons.directions_walk_rounded, C.green),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const AppText(
+                        'BAB 1',
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w900,
+                          color: C.cyan,
+                          letterSpacing: 1,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Gerak & Arah',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
+                      const SizedBox(height: 2),
+                      const AppText(
+                        'Gerak & Arah',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Logika blok maju, belok, & langkah',
-                      style: TextStyle(fontSize: 11.5, color: C.muted),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: C.green.withValues(alpha: .16),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Text(
-                  '$_doneLevels/${kLevels.length} Tuntas',
-                  style: const TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF6EE7A8),
+                      const SizedBox(height: 2),
+                      const AppText(
+                        'Logika blok maju, belok, & langkah',
+                        style: TextStyle(fontSize: 11.5, color: C.muted),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          _bar(kLevels.isEmpty ? 0 : _doneLevels / kLevels.length),
-        ],
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: C.green.withValues(alpha: .16),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: AppText(
+                    '${_babDone(1)}/${_babTotal(1)} Tuntas',
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF6EE7A8),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _bar(_babTotal(1) == 0 ? 0 : _babDone(1) / _babTotal(1)),
+          ],
+        ),
       ),
     );
   }
 
+  /// Kartu BAB 2: terkunci selama masih ada level BAB 1 yang belum
+  /// selesai, lalu berubah jadi kartu aktif yang bisa dibuka.
   Widget _chapterLocked(BuildContext c) {
+    final bab1Total = _babTotal(1);
+    final open = bab1Total > 0 && _babDone(1) >= bab1Total;
+    if (open) {
+      final done2 = _babDone(2);
+      final total2 = _babTotal(2);
+      return GestureDetector(
+        onTap: () => Navigator.push(
+          c,
+          playfulRoute(ChallengeScreen(level: _babNext(2))),
+        ),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: C.navyCard,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: C.navyLine),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .28),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  _chapterBadge(Icons.repeat_rounded, C.gold),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const AppText(
+                          'BAB 2',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                            color: C.gold,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const AppText(
+                          'Perulangan (Loop)',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        const AppText(
+                          'Otomatisasi blok kode berulang',
+                          style: TextStyle(fontSize: 11.5, color: C.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: C.gold.withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: AppText(
+                      '$done2/$total2 Tuntas',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFFFFD98A),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _bar(total2 == 0 ? 0 : done2 / total2),
+            ],
+          ),
+        ),
+      );
+    }
     return GestureDetector(
       onTap: () => _snack(c, 'Selesaikan Bab 1 dulu untuk membuka bab ini!'),
       child: Opacity(
@@ -1060,7 +1154,7 @@ class HomeScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        const AppText(
                           'BAB 2',
                           style: TextStyle(
                             fontSize: 9.5,
@@ -1070,7 +1164,7 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        const Text(
+                        const AppText(
                           'Perulangan (Loop)',
                           style: TextStyle(
                             fontSize: 15,
@@ -1079,7 +1173,7 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        const Text(
+                        const AppText(
                           'Otomatisasi blok kode berulang',
                           style: TextStyle(fontSize: 11.5, color: C.muted),
                         ),
@@ -1096,7 +1190,7 @@ class HomeScreen extends StatelessWidget {
                       color: Colors.white.withValues(alpha: .07),
                       borderRadius: BorderRadius.circular(9),
                     ),
-                    child: const Text(
+                    child: const AppText(
                       'Terkunci',
                       style: TextStyle(
                         fontSize: 10.5,
@@ -1172,7 +1266,7 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                const AppText(
                   'KOMUNITAS ALGO',
                   style: TextStyle(
                     fontSize: 10,
@@ -1182,7 +1276,7 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                const AppText(
                   '8.420 Sobat Kode telah menyelesaikan petualangan algoritma bersama!',
                   style: TextStyle(
                     fontSize: 11.5,
@@ -1298,6 +1392,14 @@ const kCmds = <String, Cmd>{
     Icons.repeat_rounded,
     Color(0xFFFFD166),
   ),
+  'ulang2': Cmd(
+    'ulang2',
+    'Ulangi 2x',
+    'jalankan 2x blok di atasnya',
+    'ulangi_blok(2)',
+    Icons.repeat_rounded,
+    Color(0xFFFFC866),
+  ),
   'ulang3': Cmd(
     'ulang3',
     'Ulangi 3x',
@@ -1357,11 +1459,13 @@ const kCmds = <String, Cmd>{
 };
 
 /// Balok pengulang: 'ulang' mengulang 1 balok sebelumnya,
-/// 'ulang3' / 'ulang4' mengulang seluruh kelompok balok di atasnya.
-bool _isRepeat(String id) => id == 'ulang' || id == 'ulang3' || id == 'ulang4';
+/// 'ulang2' / 'ulang3' / 'ulang4' mengulang seluruh kelompok balok di atasnya.
+bool _isRepeat(String id) =>
+    id == 'ulang' || id == 'ulang2' || id == 'ulang3' || id == 'ulang4';
 
 /// Berapa kali balok pengulang [id] menjalankan tugasnya.
-int _repeatTimes(String id) => id == 'ulang' ? 2 : (id == 'ulang3' ? 3 : 4);
+int _repeatTimes(String id) =>
+    id == 'ulang' || id == 'ulang2' ? 2 : (id == 'ulang3' ? 3 : 4);
 
 // Arah: 0 = atas, 1 = kanan, 2 = bawah, 3 = kiri
 const kDr = [-1, 0, 1, 0];
@@ -1774,6 +1878,390 @@ const kLevels = <MissionLevel>[
     ],
     reward: 140,
   ),
+
+  // ============================================================
+  // BAB 2 — PERULANGAN (LEVEL 8-14)
+  // Fokus bab: menghemat balok dengan ulangi_blok(N). Setiap level
+  // dirancang agar jalurnya lebih panjang daripada kapasitas tanpa
+  // loop, jadi perulangan menjadi keharusan, bukan sekadar bonus.
+  // ============================================================
+  MissionLevel(
+    number: 8,
+    title: 'Mantra Perulangan',
+    tabTitle: 'Mantra Loop',
+    location: 'Padang Rumput',
+    difficulty: 'TINGKAT MUDAH',
+    mission:
+        'Level baru, mantra baru! Sampai ke kandang kambing 3 petak di '
+        'selatan hanya dengan 2 balok: satu gerak_maju() dan satu '
+        'ulangi_blok(3).',
+    hint:
+        'Balok di atas ulangi_blok(3) dijalankan tepat 3 kali. Jadi '
+        'gerak_maju() + ulangi_blok(3) membuat bot melangkah 3 petak - '
+        'cukup 2 balok!',
+    quickTip:
+        'Kapasitas level ini hanya 2 balok. Tiga balok gerak_maju() tidak '
+        'akan muat, jadi perulangan adalah satu-satunya jalan.',
+    palette: ['maju', 'ulang2', 'ulang3', 'ulang4'],
+    capacity: 2,
+    par: 2,
+    starTarget: 3,
+    startRow: 0,
+    startCol: 1,
+    startDir: 2, // menghadap bawah
+    goalRow: 3,
+    goalCol: 1,
+    rocks: [],
+    bushes: [
+      [0, 0],
+      [1, 2],
+      [2, 0],
+    ],
+    tips: [
+      'Pasang gerak_maju() dulu, lalu ulangi_blok(3) di bawahnya.',
+      'ulangi_blok(2) hanya 2 langkah dan ulangi_blok(4) kelewat jauh - '
+          'pilih jumlah yang tepat.',
+      'Balok pengulang harus berada di bawah balok yang diulang, '
+          'tidak bisa jadi balok pertama.',
+    ],
+    reward: 150,
+  ),
+  MissionLevel(
+    number: 9,
+    title: 'Keliling Tebing',
+    tabTitle: 'Keliling Tebing',
+    location: 'Bukit Batu',
+    difficulty: 'TINGKAT MUDAH',
+    mission:
+        'Tebing raksasa menutup jalan lurus ke utara. Kelilingi tebing '
+        'lewat pinggir timur dengan perulangan - 12 langkah hanya perlu '
+        '6 balok!',
+    hint:
+        'Rute keliling punya pola: 4 kali maju lalu belok kiri, diulang 3 '
+        'putaran. Masukkan 4 balok maju dan 1 belok kiri ke dalam '
+        'ulangi_blok(3).',
+    quickTip:
+        'Tiga sisi tebing sama panjang: selatan, timur, lalu utara. Satu '
+        'badan loop yang sama bisa dipakai untuk ketiganya.',
+    palette: ['maju', 'kiri', 'ulang3', 'ulang4'],
+    capacity: 8,
+    par: 6,
+    starTarget: 3,
+    boardSize: 5,
+    startRow: 4,
+    startCol: 0,
+    startDir: 1, // menghadap timur
+    goalRow: 0,
+    goalCol: 0,
+    rocks: [
+      [1, 0],
+      [1, 1],
+      [1, 2],
+      [1, 3],
+      [2, 0],
+      [2, 1],
+      [2, 2],
+      [2, 3],
+      [3, 0],
+      [3, 1],
+      [3, 2],
+      [3, 3],
+    ],
+    bushes: [
+      [0, 4],
+      [4, 4],
+    ],
+    tips: [
+      'Keliling tebing tanpa loop butuh 14 balok - kapasitas hanya 8, '
+          'jadi perulangan wajib.',
+      'Urutan menang: maju, maju, maju, maju, kiri, ulangi_blok(3). '
+          'Total 6 balok untuk 12 langkah.',
+      'ulangi_blok(4) menambah satu putaran ekstra - bot akan menabrak '
+          'tebing. Tiga putaran saja yang pas.',
+    ],
+    reward: 160,
+  ),
+  MissionLevel(
+    number: 10,
+    title: 'Tebang Beruntun',
+    tabTitle: 'Tebang Beruntun',
+    location: 'Hutan Cemara',
+    difficulty: 'TINGKAT SEDANG',
+    mission:
+        'Empat pohon cemara tumbuh berjajar di lorong batu. Tebang semuanya '
+        'dengan satu perulangan: destroy() juga bisa masuk ke dalam loop!',
+    hint:
+        'Polanya: tebang pohon di depan, lalu maju ke petaknya. Ulangi '
+        'pola destroy + maju sebanyak jumlah pohonnya.',
+    quickTip:
+        'Setelah ditebang, petak pohon jadi jalan biasa. Jadi badan loop '
+        'destroy + maju bisa berjalan mulus 4 kali.',
+    palette: ['maju', 'destroy', 'ulang3', 'ulang4'],
+    capacity: 5,
+    par: 3,
+    starTarget: 3,
+    boardSize: 5,
+    startRow: 0,
+    startCol: 1,
+    startDir: 2, // menghadap bawah
+    goalRow: 4,
+    goalCol: 1,
+    rocks: [
+      [1, 0],
+      [2, 0],
+      [3, 0],
+      [4, 0],
+      [1, 2],
+      [2, 2],
+      [3, 2],
+      [4, 2],
+    ],
+    bushes: [
+      [0, 0],
+      [0, 3],
+    ],
+    trees: [
+      [1, 1],
+      [2, 1],
+      [3, 1],
+      [4, 1],
+    ],
+    tips: [
+      'Urutan menang: destroy, maju, ulangi_blok(4). Total 3 balok untuk '
+          '4 pohon.',
+      'Tanpa loop butuh 8 balok - kapasitas hanya 5.',
+      'Hati-hati urutan: maju dulu baru destroy akan menabrak pohon yang '
+          'belum ditebang.',
+    ],
+    reward: 170,
+  ),
+  MissionLevel(
+    number: 11,
+    title: 'Domba Berkelok',
+    tabTitle: 'Cukur Berkelok',
+    location: 'Kandang Domba',
+    difficulty: 'TINGKAT SEDANG',
+    mission:
+        'Tiga domba berkerumun di pojok kandang membentuk jalur berkelok. '
+        'Cukur semuanya dengan satu loop - belokan juga boleh masuk badan '
+        'loop!',
+    hint:
+        'Jalurnya menurun lalu berbelok ke timur lalu ke utara. Badan loop '
+        'shear + maju + kiri bisa mengikuti kelokan itu 3 kali.',
+    quickTip:
+        'Setelah dicukur, petak domba jadi jalan biasa - bot bisa maju ke '
+        'sana sebelum mencukur domba berikutnya.',
+    palette: ['maju', 'kanan', 'kiri', 'shear', 'ulang3'],
+    capacity: 6,
+    par: 4,
+    starTarget: 3,
+    startRow: 0,
+    startCol: 0,
+    startDir: 2, // menghadap bawah
+    goalRow: 0,
+    goalCol: 1,
+    rocks: [],
+    bushes: [
+      [0, 2],
+      [2, 0],
+      [2, 2],
+      [3, 3],
+    ],
+    sheep: [
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ],
+    tips: [
+      'Urutan menang: shear, maju, kiri, ulangi_blok(3). Total 4 balok '
+          'untuk 3 domba.',
+      'Belokan di dalam badan loop diulang juga - pastikan arah beloknya '
+          'sesuai kelokan kandang.',
+      'Tanpa loop butuh 7 balok - kapasitas hanya 6.',
+    ],
+    reward: 180,
+  ),
+  MissionLevel(
+    number: 12,
+    title: 'Tangga Zigzag',
+    tabTitle: 'Tangga Zigzag',
+    location: 'Bukit Batu',
+    difficulty: 'TINGKAT SULIT',
+    mission:
+        'Naiki tangga zigzag di sisi bukit: 2 petak ke utara, 2 petak ke '
+        'timur, bergantian sampai puncak. Tangga ini hanya bisa dipanjat '
+        'dengan perulangan yang benar!',
+    hint:
+        'Badan loop-nya berisi 6 balok: maju, maju, belok kanan, maju, '
+        'maju, belok kiri. Pola zigzag itu diulang 2 kali saja.',
+    quickTip:
+        'Zigzag naik butuh dua belokan BERBEDA: kanan saat mau ke timur, '
+        'kiri saat mau ke utara. Perhatikan urutannya.',
+    palette: ['maju', 'kanan', 'kiri', 'ulang2', 'ulang3', 'ulang4'],
+    capacity: 8,
+    par: 7,
+    starTarget: 3,
+    boardSize: 5,
+    startRow: 4,
+    startCol: 0,
+    startDir: 0, // menghadap utara
+    goalRow: 0,
+    goalCol: 4,
+    rocks: [
+      [0, 0],
+      [0, 1],
+      [1, 0],
+      [1, 1],
+      [1, 3],
+      [2, 3],
+      [3, 3],
+      [4, 1],
+      [4, 2],
+      [4, 3],
+      [4, 4],
+    ],
+    bushes: [
+      [2, 4],
+      [3, 2],
+    ],
+    tips: [
+      'Urutan menang: maju, maju, kanan, maju, maju, kiri, '
+          'ulangi_blok(2). Total 7 balok untuk 8 langkah.',
+      'Memanjat tanpa loop butuh 11 balok - kapasitas hanya 8.',
+      'ulangi_blok(3) atau (4) membuat bot kelewat puncak dan jatuh dari '
+          'papan. Dua putaran saja yang pas.',
+    ],
+    reward: 200,
+  ),
+  MissionLevel(
+    number: 13,
+    title: 'Dinding Berulang',
+    tabTitle: 'Dinding Berulang',
+    location: 'Lahan Bangun',
+    difficulty: 'TINGKAT SULIT',
+    mission:
+        'Rumah bab 2 butuh dinding besar: 6 papan membentuk huruf L. '
+        'Gunakan DUA perulangan dalam satu program - satu untuk tiap sisi '
+        'dinding!',
+    hint:
+        'Sisi pertama: place + maju di dalam ulangi_blok(4) untuk 4 papan '
+        'vertikal. Lalu belokan kiri masuk ke badan loop kedua: kiri + '
+        'place + maju diulang 2 kali.',
+    quickTip:
+        'Balok di antara dua loop otomatis jadi milik loop kedua - '
+        'manfaatkan itu: belokan kiri ikut diulang untuk membangun sisi '
+        'atas.',
+    palette: ['place', 'placeBatu', 'maju', 'kiri', 'ulang2', 'ulang4'],
+    capacity: 9,
+    par: 7,
+    starTarget: 3,
+    boardSize: 6,
+    startRow: 0,
+    startCol: 0,
+    startDir: 2, // menghadap bawah
+    goalRow: 3,
+    goalCol: 1,
+    rocks: [],
+    bushes: [
+      [0, 2],
+      [1, 3],
+      [2, 4],
+      [4, 3],
+      [5, 4],
+      [5, 0],
+    ],
+    walls: [
+      [1, 0],
+      [2, 0],
+      [3, 0],
+      [4, 0],
+      [4, 1],
+      [3, 1],
+    ],
+    tips: [
+      'Urutan menang: place, maju, ulangi_blok(4), kiri, place, maju, '
+          'ulangi_blok(2). Total 7 balok untuk 6 papan.',
+      'Loop pertama membangun sisi bawah, loop kedua sisi kanan - '
+          'belok kiri di antaranya milik loop kedua.',
+      'Tanpa loop butuh 14 balok - kapasitas hanya 9.',
+    ],
+    reward: 220,
+  ),
+  MissionLevel(
+    number: 14,
+    title: 'Puncak Perulangan',
+    tabTitle: 'Puncak Loop',
+    location: 'Lahan Bangun',
+    difficulty: 'TINGKAT SULIT',
+    mission:
+        'Ujian akhir bab 2! Lorong sempit ini berisi 2 domba, 2 pohon, dan '
+        'rumah batu di ujungnya. Selesaikan ketiganya dengan TIGA '
+        'perulangan dalam satu program.',
+    hint:
+        'Susun tiga loop berurutan: shear + maju (2x), destroy + maju (2x), '
+        'lalu place + maju + kiri (3x). Semuanya mengalir di satu lorong '
+        'yang sama.',
+    quickTip:
+        'Badan loop boleh berisi aksi apa pun - cukur, tebang, pasang '
+        'papan, bahkan belokan. Tentukan jumlah pengulangan sesuai '
+        'sasaran masing-masing.',
+    palette: [
+      'maju',
+      'kiri',
+      'shear',
+      'destroy',
+      'place',
+      'placeBatu',
+      'ulang2',
+      'ulang3',
+    ],
+    capacity: 12,
+    par: 10,
+    starTarget: 3,
+    boardSize: 6,
+    startRow: 0,
+    startCol: 0,
+    startDir: 2, // menghadap bawah
+    goalRow: 4,
+    goalCol: 1,
+    rocks: [
+      [2, 1],
+      [3, 1],
+      [4, 2],
+      [5, 2],
+    ],
+    bushes: [
+      [0, 2],
+      [0, 4],
+      [1, 3],
+      [2, 3],
+      [3, 4],
+      [5, 4],
+    ],
+    sheep: [
+      [1, 0],
+      [2, 0],
+    ],
+    trees: [
+      [3, 0],
+      [4, 0],
+    ],
+    walls: [
+      [5, 0],
+      [5, 1],
+      [4, 1],
+    ],
+    tips: [
+      'Urutan menang: shear, maju, ulangi_blok(2), destroy, maju, '
+          'ulangi_blok(2), place, maju, kiri, ulangi_blok(3). '
+          'Total 10 balok.',
+      'Batu di kanan lorong menjaga rumah - satu-satunya jalan adalah '
+          'menyelesaikan lorong sampai ujung.',
+      'Loop ketiga memasang papan sambil berbelok kiri: papan pertama ke '
+          'selatan, dua berikutnya mengikuti belokan.',
+    ],
+    reward: 250,
+  ),
 ];
 
 // ============================================================
@@ -1996,7 +2484,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(m),
+        content: AppText(m),
         backgroundColor: C.navyCard2,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 2),
@@ -2687,7 +3175,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                     ),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Text(
+                  child: AppText(
                     'LEVEL ${lv.number}',
                     style: const TextStyle(
                       fontSize: 10,
@@ -2698,7 +3186,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                AppText(
                   'AlgoCraft - Petualangan Kode',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -2793,7 +3281,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
             ),
             const SizedBox(width: 6),
             Expanded(
-              child: Text(
+              child: AppText(
                 'Lv ${l.number}: ${l.tabLabel}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -2847,7 +3335,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        AppText(
           cap ?? 'TINGKAT',
           style: const TextStyle(
             fontSize: 8.5,
@@ -2862,7 +3350,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
             Icon(ic, size: 13, color: col),
             const SizedBox(width: 5),
             Expanded(
-              child: Text(
+              child: AppText(
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -2884,7 +3372,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        const AppText(
           'TARGET',
           style: TextStyle(
             fontSize: 8.5,
@@ -2907,7 +3395,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
               ),
             const SizedBox(width: 4),
             Flexible(
-              child: Text(
+              child: AppText(
                 '${lv.starTarget} Bintang',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -2963,7 +3451,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                const AppText(
                   'MISI',
                   style: TextStyle(
                     fontSize: 9.5,
@@ -2973,7 +3461,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                AppText(
                   lv.mission,
                   style: const TextStyle(
                     fontSize: 11.5,
@@ -3031,7 +3519,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                const AppText(
                   'PETUNJUK ALGOBOOT',
                   style: TextStyle(
                     fontSize: 9.5,
@@ -3041,7 +3529,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                AppText(
                   lv.hint,
                   style: const TextStyle(
                     fontSize: 11,
@@ -3071,7 +3559,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
         children: [
           Icon(ic, size: 10, color: col),
           const SizedBox(width: 3),
-          Text(
+          AppText(
             label,
             maxLines: 1,
             style: TextStyle(
@@ -3120,7 +3608,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                 const SizedBox(width: 8),
                 // Flexible + ellipsis supaya judul tetap muat di layar sempit
                 Flexible(
-                  child: Text(
+                  child: AppText(
                     _arenaTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -3157,14 +3645,18 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                   ),
                   const SizedBox(width: 6),
                 ],
-                Text(
-                  '$_moves langkah',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                    color: C.cyanSoft,
+                // Level dengan target koleksi menampilkan chip kemajuan;
+                // penghitung langkah hanya untuk level berbasis sasaran
+                // (header harus tetap muat saat chip lebih dari satu).
+                if (!lv.hasCollectTarget)
+                  AppText(
+                    '$_moves langkah',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: C.cyanSoft,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -3262,7 +3754,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                       color: _success ? C.green : C.cyanSoft,
                     ),
                     const SizedBox(width: 6),
-                    Text(
+                    AppText(
                       'X:$_col, Y:$_row',
                       style: const TextStyle(
                         fontSize: 10.5,
@@ -3278,7 +3770,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                     ),
                     const SizedBox(width: 6),
                     Expanded(
-                      child: Text(
+                      child: AppText(
                         lv.hasBuild
                             ? 'Papan: $_wallDone/${lv.buildTotal}'
                             : 'Target X:${lv.goalCol}, Y:${lv.goalRow}',
@@ -3294,7 +3786,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text(
+                AppText(
                   _status,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -3352,7 +3844,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                         color: Colors.white,
                       ),
                       const SizedBox(width: 7),
-                      Text(
+                      AppText(
                         _running ? 'MENJALANKAN' : 'JALANKAN',
                         maxLines: 1,
                         style: const TextStyle(
@@ -3401,7 +3893,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
             Icon(ic, size: 18, color: C.cyanSoft),
             if (label.isNotEmpty) ...[
               const SizedBox(width: 6),
-              Text(
+              AppText(
                 label,
                 style: const TextStyle(
                   fontSize: 11.5,
@@ -3461,7 +3953,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
               ),
               const SizedBox(width: 5),
               Flexible(
-                child: Text(
+                child: AppText(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -3501,7 +3993,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            const Text(
+            const AppText(
               'Urutan Kode',
               style: TextStyle(
                 fontSize: 12,
@@ -3510,14 +4002,14 @@ class _ChallengeScreenState extends State<ChallengeScreen>
               ),
             ),
             const Spacer(),
-            Text(
+            AppText(
               '${_program.length} / ${lv.capacity} balok',
               style: const TextStyle(fontSize: 9.5, color: C.dim),
             ),
           ],
         ),
         const SizedBox(height: 3),
-        const Text(
+        const AppText(
           'Seret blok ke bawah blok mulai. Ketuk palet untuk menambah cepat.',
           style: TextStyle(fontSize: 9.5, color: C.dim, height: 1.3),
         ),
@@ -3626,12 +4118,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
           children: [
             block,
             if (_draggingBlock && _hoverSlot == i)
-              Positioned(
-                left: 4,
-                right: 4,
-                top: -3,
-                child: _dropIndicator(),
-              ),
+              Positioned(left: 4, right: 4, top: -3, child: _dropIndicator()),
           ],
         ),
       ),
@@ -3665,7 +4152,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
         ),
       ),
       child: Center(
-        child: Text(
+        child: AppText(
           active ? 'Lepaskan blok di sini' : 'Seret blok ke area ini',
           style: TextStyle(
             fontSize: 10.5,
@@ -3694,7 +4181,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          const AppText(
             'Pratinjau Kode',
             style: TextStyle(
               fontSize: 12,
@@ -3706,7 +4193,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
           for (var i = 0; i < lines.length; i++)
             Padding(
               padding: const EdgeInsets.only(bottom: 3),
-              child: Text(
+              child: AppText(
                 lines[i],
                 style: TextStyle(
                   fontFamily: 'monospace',
@@ -3733,7 +4220,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
+        const AppText(
           'PALET BLOK PERINTAH',
           style: TextStyle(
             fontSize: 9.5,
@@ -3743,7 +4230,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
           ),
         ),
         const SizedBox(height: 3),
-        const Text(
+        const AppText(
           'Seret blok ke Area Kode, atau ketuk untuk menambah di urutan akhir.',
           style: TextStyle(fontSize: 9.5, color: C.dim, height: 1.3),
         ),
@@ -3830,7 +4317,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                const AppText(
                   'Tips Cepat',
                   style: TextStyle(
                     fontSize: 11,
@@ -3839,7 +4326,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(
+                AppText(
                   lv.quickTip,
                   style: const TextStyle(
                     fontSize: 10.5,
@@ -3912,7 +4399,7 @@ class _PuzzleBlock extends StatelessWidget {
             ),
             SizedBox(width: compact ? 6 : 8),
             if (compact)
-              Text(
+              AppText(
                 code,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -3928,7 +4415,7 @@ class _PuzzleBlock extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    AppText(
                       code,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -3940,7 +4427,7 @@ class _PuzzleBlock extends StatelessWidget {
                       ),
                     ),
                     if (sub != null)
-                      Text(
+                      AppText(
                         sub!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -5334,7 +5821,7 @@ class LevelMapScreen extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              const AppText(
                 'Dunia 1',
                 style: TextStyle(
                   fontWeight: FontWeight.w900,
@@ -5351,67 +5838,28 @@ class LevelMapScreen extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: ListView.builder(
+          child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 40),
-            itemCount: levels.length,
-            itemBuilder: (_, i) {
-              final (lv, state) = levels[i];
-              final locked = state == 'lock';
-              final color = locked ? C.navyCard2 : C.green;
-              return Align(
-                alignment: i.isEven
-                    ? Alignment.centerLeft
-                    : Alignment.centerRight,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: Column(
-                    children: [
-                      GestureDetector(
-                        onTap: state == 'lock'
-                            ? null
-                            : () => Navigator.push(
-                                context,
-                                playfulRoute(ChallengeScreen(level: lv)),
-                              ),
-                        child: CircleAvatar(
-                          radius: 32,
-                          backgroundColor: color,
-                          child: Icon(
-                            locked ? Icons.lock_rounded : Icons.smart_toy,
-                            color: Colors.white,
-                            size: 30,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${lv.number}. ${lv.title}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: locked ? C.muted : Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          for (var s = 0; s < lv.starTarget; s++)
-                            Icon(
-                              Icons.star_rounded,
-                              size: 12,
-                              color: s < prog.starsOf(lv.number)
-                                  ? C.gold
-                                  : C.navyLine,
-                            ),
-                        ],
-                      ),
-                    ],
+            children: [
+              for (var i = 0; i < levels.length; i++) ...[
+                // Pembatas bab: BAB 1 sebelum level 1, BAB 2 sebelum level 8.
+                if (levels[i].$1.number == 1)
+                  _chapterHeader(
+                    'BAB 1',
+                    'Gerak & Arah',
+                    Icons.directions_walk_rounded,
+                    C.cyan,
                   ),
-                ),
-              );
-            },
+                if (levels[i].$1.number == 8)
+                  _chapterHeader(
+                    'BAB 2',
+                    'Perulangan (Loop)',
+                    Icons.repeat_rounded,
+                    C.gold,
+                  ),
+                _levelNode(context, levels[i], i),
+              ],
+            ],
           ),
         ),
         Container(
@@ -5429,50 +5877,171 @@ class LevelMapScreen extends StatelessWidget {
               ),
             ],
           ),
-          child: Column(
+          child: ValueListenableBuilder<int>(
+            valueListenable: GameProgress.instance.changes,
+            builder: (context, _, _) {
+              // Misi aktif = level belum selesai pertama (ikut data progres,
+              // jadi tidak pernah basi kalau konten berubah).
+              final active = kLevels.firstWhere(
+                (l) => GameProgress.instance.starsOf(l.number) == 0,
+                orElse: () => kLevels.last,
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const AppText(
+                    'MISI AKTIF',
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: C.cyan,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  AppText(
+                    'Level ${active.number}: ${active.title}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  AppText(
+                    active.mission,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: C.muted,
+                      height: 1.35,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  BigButton(
+                    'AYO MULAI',
+                    C.green,
+                    () => Navigator.push(
+                      context,
+                      playfulRoute(ChallengeScreen(level: active)),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Judul bab di peta level (BAB 1 / BAB 2).
+  Widget _chapterHeader(String bab, String title, IconData ic, Color col) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, bottom: 4),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [col, Color.lerp(col, Colors.black, .28)!],
+              ),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(ic, color: Colors.white, size: 18),
+          ),
+          const SizedBox(width: 10),
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'MISI AKTIF',
+              AppText(
+                bab,
                 style: TextStyle(
-                  fontSize: 10,
-                  color: C.cyan,
+                  fontSize: 9,
                   fontWeight: FontWeight.w900,
+                  color: col,
                   letterSpacing: 1,
                 ),
               ),
-              const SizedBox(height: 3),
-              // ikut data level supaya tidak pernah basi kalau konten berubah
-              Text(
-                'Level ${kLevels[3].number}: ${kLevels[3].title}',
+              AppText(
+                title,
                 style: const TextStyle(
+                  fontSize: 13.5,
                   fontWeight: FontWeight.w900,
                   color: Colors.white,
-                  fontSize: 15,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                kLevels[3].mission,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: C.muted,
-                  height: 1.35,
-                ),
-              ),
-              const SizedBox(height: 8),
-              BigButton(
-                'AYO MULAI',
-                C.green,
-                () => Navigator.push(
-                  context,
-                  playfulRoute(ChallengeScreen(level: kLevels[3])),
                 ),
               ),
             ],
           ),
+          const SizedBox(width: 12),
+          const Expanded(child: Divider(color: C.navyLine)),
+        ],
+      ),
+    );
+  }
+
+  /// Satu simpul level di peta (avatar + nama + bintang).
+  Widget _levelNode(
+    BuildContext context,
+    (MissionLevel, String) entry,
+    int levelIndex,
+  ) {
+    final (lv, state) = entry;
+    final locked = state == 'lock';
+    final color = locked ? C.navyCard2 : C.green;
+    return Align(
+      alignment: levelIndex.isEven
+          ? Alignment.centerLeft
+          : Alignment.centerRight,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Column(
+          children: [
+            GestureDetector(
+              onTap: state == 'lock'
+                  ? null
+                  : () => Navigator.push(
+                      context,
+                      playfulRoute(ChallengeScreen(level: lv)),
+                    ),
+              child: CircleAvatar(
+                radius: 32,
+                backgroundColor: color,
+                child: Icon(
+                  locked ? Icons.lock_rounded : Icons.smart_toy,
+                  color: Colors.white,
+                  size: 30,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            AppText(
+              '${lv.number}. ${lv.title}',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: locked ? C.muted : Colors.white,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var s = 0; s < lv.starTarget; s++)
+                  Icon(
+                    Icons.star_rounded,
+                    size: 12,
+                    color: s < GameProgress.instance.starsOf(lv.number)
+                        ? C.gold
+                        : C.navyLine,
+                  ),
+              ],
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -5592,7 +6161,7 @@ class _LevelCompleteScreenState extends State<LevelCompleteScreen>
                           const SizedBox(height: 8),
                           Opacity(
                             opacity: _entrance(0.08).clamp(0.0, 1.0),
-                            child: const Text(
+                            child: const AppText(
                               'HORE! MISI BERHASIL!',
                               textAlign: TextAlign.center,
                               style: TextStyle(
@@ -5603,7 +6172,7 @@ class _LevelCompleteScreenState extends State<LevelCompleteScreen>
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Text(
+                          AppText(
                             'Level ${widget.level.number}: ${widget.level.title}',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
@@ -5664,14 +6233,14 @@ class _LevelCompleteScreenState extends State<LevelCompleteScreen>
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceAround,
                               children: [
-                                Text(
+                                AppText(
                                   '${widget.level.reward} XP',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w900,
                                     color: C.cyanSoft,
                                   ),
                                 ),
-                                Text(
+                                AppText(
                                   '+${widget.level.reward ~/ 10} koin',
                                   style: const TextStyle(
                                     color: C.gold,
@@ -5679,7 +6248,7 @@ class _LevelCompleteScreenState extends State<LevelCompleteScreen>
                                   ),
                                 ),
                                 Flexible(
-                                  child: Text(
+                                  child: AppText(
                                     widget.level.location,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -5706,7 +6275,7 @@ class _LevelCompleteScreenState extends State<LevelCompleteScreen>
                               icon: Icons.arrow_forward_rounded,
                             )
                           else
-                            const Text(
+                            const AppText(
                               'Semua level sudah selesai!',
                               style: TextStyle(
                                 color: C.muted,
@@ -5728,7 +6297,7 @@ class _LevelCompleteScreenState extends State<LevelCompleteScreen>
                           TextButton(
                             onPressed: () =>
                                 Navigator.popUntil(context, (r) => r.isFirst),
-                            child: const Text(
+                            child: const AppText(
                               'Kembali ke Beranda',
                               style: TextStyle(color: C.muted),
                             ),

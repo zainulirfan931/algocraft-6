@@ -28,8 +28,9 @@ enum BoardDecor { flowers, pebbles, conifer, straw, foundation }
 
 /// Palet dan dekorasi papan per lokasi level.
 ///
-/// Lima lokasi punya tema sendiri, tetapi level 5–7 sama-sama berada di
-/// kawasan pembangunan sehingga memakai tema fondasi yang sama.
+/// Enam lokasi punya tema sendiri. Level 5–7 berada di kawasan
+/// pembangunan sehingga memakai tema fondasi yang sama, sedangkan
+/// level bab 2 yang berbatu memakai tema Bukit Batu.
 class BoardTheme {
   final String name;
   final Color top;
@@ -95,6 +96,17 @@ class BoardTheme {
     decorKind: BoardDecor.straw,
   );
 
+  static const bukitBatu = BoardTheme(
+    name: 'Bukit Batu',
+    top: Color(0xFF98A4BC),
+    top2: Color(0xFF8A96AE),
+    side: Color(0xFF525E75),
+    edge: Color(0xFFC4CEE2),
+    accent: Color(0xFFE0E7F5),
+    decor: Color(0xFF6A7690),
+    decorKind: BoardDecor.pebbles,
+  );
+
   static const lahanBangun = BoardTheme(
     name: 'Lahan Bangun',
     top: Color(0xFF9C7B5B),
@@ -117,6 +129,8 @@ class BoardTheme {
         return hutanCemara;
       case 'Kandang Domba':
         return kandangDomba;
+      case 'Bukit Batu':
+        return bukitBatu;
       case 'Lahan Kosong':
       case 'Lahan Bangun':
         return lahanBangun;
@@ -223,10 +237,14 @@ void paintKodi(
     cv.drawPath(
       Path()
         ..moveTo(tip.dx, tip.dy)
-        ..lineTo((arrowBase + dirVec * (scale * 0.14) + side).dx,
-            (arrowBase + dirVec * (scale * 0.14) + side).dy)
-        ..lineTo((arrowBase + dirVec * (scale * 0.14) - side).dx,
-            (arrowBase + dirVec * (scale * 0.14) - side).dy)
+        ..lineTo(
+          (arrowBase + dirVec * (scale * 0.14) + side).dx,
+          (arrowBase + dirVec * (scale * 0.14) + side).dy,
+        )
+        ..lineTo(
+          (arrowBase + dirVec * (scale * 0.14) - side).dx,
+          (arrowBase + dirVec * (scale * 0.14) - side).dy,
+        )
         ..close(),
       Paint()..color = C.cyan,
     );
@@ -298,12 +316,7 @@ void paintKodi(
     final dst = Rect.fromLTWH(cx - w / 2, top, w, h);
     cv.drawImageRect(
       sprite,
-      Rect.fromLTWH(
-        0,
-        0,
-        sprite.width.toDouble(),
-        sprite.height.toDouble(),
-      ),
+      Rect.fromLTWH(0, 0, sprite.width.toDouble(), sprite.height.toDouble()),
       dst,
       Paint()..filterQuality = FilterQuality.medium,
     );
@@ -317,8 +330,13 @@ void paintKodi(
   if (scarf != null) _paintScarf(cv, Offset(cx, top), h, scarf);
   if (hat != null) _paintHat(cv, Offset(cx, top), h, hat);
   if (accessory != null) {
-    _paintSparkle(cv, Offset(cx + h * 0.30, top + h * 0.38), h * 0.05,
-        accessory.accentColor, opacity: .95);
+    _paintSparkle(
+      cv,
+      Offset(cx + h * 0.30, top + h * 0.38),
+      h * 0.05,
+      accessory.accentColor,
+      opacity: .95,
+    );
   }
 
   cv.restore();
@@ -341,7 +359,8 @@ void paintKodi(
     case RobotPose.happy:
       for (var i = 0; i < 3; i++) {
         final a = idleT * math.pi * 2 + i * math.pi * 2 / 3;
-        final p = Offset(cx, top) +
+        final p =
+            Offset(cx, top) +
             Offset(math.cos(a) * h * 0.34, math.sin(a) * h * 0.14 - h * 0.10);
         _paintStar(cv, p, h * 0.07, C.gold);
       }
@@ -562,7 +581,13 @@ void _paintChips(Canvas cv, Offset c, double scale, double t) {
   }
 }
 
-void _paintScissors(Canvas cv, Offset hand, Offset dir, double scale, double t) {
+void _paintScissors(
+  Canvas cv,
+  Offset hand,
+  Offset dir,
+  double scale,
+  double t,
+) {
   final open = 0.20 + math.sin(t * math.pi * 4).abs() * 0.12;
   final a = dir.dx == 0 && dir.dy == 0 ? 0.0 : math.atan2(dir.dy, dir.dx);
   for (final s in [-1.0, 1.0]) {
@@ -626,8 +651,13 @@ void _paintSparks(Canvas cv, Offset c, double scale, double t) {
   }
 }
 
-void _paintStar(Canvas cv, Offset c, double r, Color color,
-    {double opacity = 1}) {
+void _paintStar(
+  Canvas cv,
+  Offset c,
+  double r,
+  Color color, {
+  double opacity = 1,
+}) {
   final path = Path();
   for (var i = 0; i < 10; i++) {
     final rad = i.isEven ? r : r * 0.44;
@@ -652,8 +682,13 @@ void _paintDrop(Canvas cv, Offset c, double r) {
   cv.drawPath(path, Paint()..color = const Color(0xFF77CCFF));
 }
 
-void _paintSparkle(Canvas cv, Offset c, double r, Color color,
-    {double opacity = 1}) {
+void _paintSparkle(
+  Canvas cv,
+  Offset c,
+  double r,
+  Color color, {
+  double opacity = 1,
+}) {
   final paint = Paint()
     ..color = color.withValues(alpha: opacity)
     ..strokeWidth = r * 0.45
@@ -722,7 +757,8 @@ class ConfettiPainter extends CustomPainter {
     if (t <= 0 || t >= 1.05) return;
     for (final p in pieces) {
       final fall = (t * p.speed * 1.15).clamp(0.0, 1.0);
-      final x = p.x * size.width +
+      final x =
+          p.x * size.width +
           math.sin(t * math.pi * 5 + p.phase) * size.width * 0.04;
       final y = -24 + fall * (size.height + 48);
       final opacity = (1 - fall * 0.35).clamp(0.0, 1.0);
@@ -854,7 +890,7 @@ class _KodiPoseStripState extends State<KodiPoseStrip>
                         size: Size.infinite,
                       ),
                     ),
-                    Text(
+                    AppText(
                       _label(pose),
                       style: const TextStyle(
                         fontSize: 8.5,
@@ -870,6 +906,110 @@ class _KodiPoseStripState extends State<KodiPoseStrip>
         ),
       ),
     );
+  }
+}
+
+/// Pratinjau karakter pemain untuk Toko Kostum dan Profil.
+///
+/// Menggambar sprite permainan yang sama (assets/images/karakter_depan.png)
+/// beserta kostum lewat [paintKodi], sehingga tampilannya selalu sama
+/// dengan karakter di arena. Bila sprite gagal dimuat, [paintKodi] otomatis
+/// memakai robot kartun bawaan.
+class CharacterPreview extends StatefulWidget {
+  /// Set kostum yang dikenakan; dipakai apa adanya sehingga Toko bisa
+  /// menggabungkan kostum terpasang dengan item yang sedang dipratinjau.
+  final Map<CostumeCategory, CostumeItem> equipped;
+
+  const CharacterPreview({required this.equipped, super.key});
+
+  @override
+  State<CharacterPreview> createState() => _CharacterPreviewState();
+}
+
+class _CharacterPreviewState extends State<CharacterPreview> {
+  ui.Image? _sprite;
+
+  @override
+  void initState() {
+    super.initState();
+    loadUiImage('assets/images/karakter_depan.png').then((img) {
+      if (mounted) setState(() => _sprite = img);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _CharacterPreviewPainter(
+        equipped: widget.equipped,
+        sprite: _sprite,
+      ),
+      size: Size.infinite,
+    );
+  }
+}
+
+class _CharacterPreviewPainter extends CustomPainter {
+  final Map<CostumeCategory, CostumeItem> equipped;
+  final ui.Image? sprite;
+
+  const _CharacterPreviewPainter({
+    required this.equipped,
+    required this.sprite,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+    // Tubuh sprite tingginya 0.78×scale dan sayap melebar ±0.46×scale,
+    // jadi sisakan ruang vertikal dan horizontal yang cukup.
+    final scale = math.min(size.height * 1.15, size.width / .92);
+    final ground = Offset(size.width / 2, size.height * .94 - scale * .16);
+
+    // Pijakan lembut sebagai pengganti cincin petak arena.
+    canvas.drawOval(
+      Rect.fromCenter(center: ground, width: scale * .58, height: scale * .14),
+      Paint()..color = Colors.black.withValues(alpha: .32),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(ground.dx, ground.dy - scale * .02),
+        width: scale * .42,
+        height: scale * .09,
+      ),
+      Paint()..color = C.cyan.withValues(alpha: .2),
+    );
+
+    paintKodi(
+      canvas,
+      ground: ground,
+      scale: scale,
+      pose: RobotPose.idle,
+      poseT: 0,
+      idleT: 0,
+      dir: 2,
+      sprite: sprite,
+      hat: equipped[CostumeCategory.topi],
+      shirt: equipped[CostumeCategory.baju],
+      shoes: equipped[CostumeCategory.sepatu],
+      scarf: equipped[CostumeCategory.syal],
+      wings: equipped[CostumeCategory.sayap],
+      accessory: equipped[CostumeCategory.aksesoris],
+      showRing: false,
+      showArrow: false,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CharacterPreviewPainter oldDelegate) {
+    if (oldDelegate.sprite != sprite) return true;
+    if (oldDelegate.equipped.length != equipped.length) return true;
+    for (final category in CostumeCategory.values) {
+      if (oldDelegate.equipped[category]?.id != equipped[category]?.id) {
+        return true;
+      }
+    }
+    return false;
   }
 }
 
@@ -960,7 +1100,7 @@ class _ArenaShowcaseState extends State<ArenaShowcase> {
           if (widget.frameLabel != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Text(
+              child: AppText(
                 widget.frameLabel!,
                 style: const TextStyle(
                   fontSize: 10,

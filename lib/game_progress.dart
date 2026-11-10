@@ -16,8 +16,12 @@ class GameProgress {
   static final GameProgress instance = GameProgress._();
 
   static const _key = 'progress_v1';
+  static const defaultPlayerName = 'AlgoCoder';
 
   final ValueNotifier<int> changes = ValueNotifier<int>(0);
+
+  /// Nama pemain yang tampil di halaman Profil.
+  String playerName = defaultPlayerName;
 
   /// Bintang terbaik per nomor level (level yang belum pernah selesai
   /// tidak punya entri).
@@ -46,6 +50,8 @@ class GameProgress {
       xp = (data['xp'] as num?)?.toInt() ?? 0;
       coins = (data['coins'] as num?)?.toInt() ?? 0;
       diamonds = (data['diamonds'] as num?)?.toInt() ?? 0;
+      final savedName = (data['playerName'] as String?)?.trim() ?? '';
+      playerName = savedName.isEmpty ? defaultPlayerName : savedName;
       final saved = Map<String, dynamic>.from(
         (data['stars'] as Map?) ?? const <String, dynamic>{},
       );
@@ -78,6 +84,12 @@ class GameProgress {
   /// Total bintang seluruh level.
   int get totalStars => _stars.values.fold(0, (a, b) => a + b);
 
+  /// Jumlah level yang sudah pernah diselesaikan.
+  int get completedLevels => _stars.values.where((s) => s > 0).length;
+
+  /// Jumlah kostum yang sudah dimiliki.
+  int get ownedCount => _owned.length;
+
   /// Apakah level [number] terbuka? (progresif: butuh bintang level sebelumnya)
   bool isUnlocked(int number) => number <= 1 || starsOf(number - 1) > 0;
 
@@ -92,6 +104,16 @@ class GameProgress {
     if (stars > starsOf(number)) _stars[number] = stars;
     xp += xpGain;
     coins += coinGain;
+    changes.value++;
+    await _save();
+  }
+
+  /// Ganti nama pemain. Nama kosong dikembalikan ke nama bawaan.
+  Future<void> setPlayerName(String value) async {
+    final clean = value.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final next = clean.isEmpty ? defaultPlayerName : clean;
+    if (playerName == next) return;
+    playerName = next;
     changes.value++;
     await _save();
   }
@@ -140,6 +162,7 @@ class GameProgress {
     xp = 0;
     coins = 0;
     diamonds = 0;
+    playerName = defaultPlayerName;
     _loaded = false;
     changes.value++;
   }
@@ -150,6 +173,7 @@ class GameProgress {
       await p.setString(
         _key,
         jsonEncode({
+          'playerName': playerName,
           'xp': xp,
           'coins': coins,
           'diamonds': diamonds,
