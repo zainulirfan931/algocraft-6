@@ -140,6 +140,15 @@ class AppLang {
     m = RegExp(r'^\+(\d+) koin$').firstMatch(s);
     if (m != null) return '+${m[1]} coins';
 
+    m = RegExp(r'^\+(\d+) Diamond$').firstMatch(s);
+    if (m != null) return '+${m[1]} Diamonds';
+
+    m = RegExp(r'^Bonus \+(\d+) Diamond$').firstMatch(s);
+    if (m != null) return 'Bonus +${m[1]} Diamonds';
+
+    m = RegExp(r'^BAB (\d+) SELESAI!$').firstMatch(s);
+    if (m != null) return 'CHAPTER ${m[1]} COMPLETE!';
+
     m = RegExp(r'^Dunia (\d+)$').firstMatch(s);
     if (m != null) return 'World ${m[1]}';
 
@@ -211,6 +220,7 @@ const Map<String, String> _en = {
   'Perulangan (Loop)': 'Loops',
   'Otomatisasi blok kode berulang': 'Automate repeating code blocks',
   'Terkunci': 'Locked',
+  'Selesai': 'Done',
   'Selesaikan Bab 1 dulu untuk membuka bab ini!':
       'Finish Chapter 1 first to unlock this chapter!',
   'AYO MULAI': "LET'S START",
@@ -446,15 +456,14 @@ const Map<String, String> _en = {
       'Three cliff sides are the same length: south, east, then north. One ',
   'badan loop yang sama bisa dipakai untuk ketiganya.':
       'loop body can serve all three.',
-  'Keliling tebing tanpa loop butuh 14 balok - kapasitas hanya 8, ':
-      'Going around the cliff without a loop takes 14 blocks - capacity is only 8, ',
+  'Keliling tebing tanpa loop butuh 14 balok - kapasitas hanya 8, ': 'Going around the cliff without a loop takes 14 blocks - capacity is only 8, ',
   'jadi perulangan wajib.': 'so looping is required.',
-  'Urutan menang: maju, maju, maju, maju, kiri, ulangi_blok(3). ':
-      'Winning sequence: forward, forward, forward, forward, left, ulangi_blok(3). ',
+  'Urutan menang: maju, maju, maju, maju, kiri, ulangi_blok(3). ': 'Winning sequence: forward, forward, forward, forward, left, ulangi_blok(3). ',
   'Total 6 balok untuk 12 langkah.': '6 blocks total for 12 steps.',
   'ulangi_blok(4) menambah satu putaran ekstra - bot akan menabrak ':
       'ulangi_blok(4) adds one extra lap - the bot will crash into ',
-  'tebing. Tiga putaran saja yang pas.': 'the cliff. Three laps are just right.',
+  'tebing. Tiga putaran saja yang pas.':
+      'the cliff. Three laps are just right.',
 
   // ── Level 10 ───────────────────────────────────────────────
   'Empat pohon cemara tumbuh berjajar di lorong batu. Tebang semuanya ':
@@ -488,8 +497,7 @@ const Map<String, String> _en = {
       'The path goes down then turns east then north. A loop body ',
   'shear + maju + kiri bisa mengikuti kelokan itu 3 kali.':
       'of shear + forward + left can follow that bend 3 times.',
-  'Setelah dicukur, petak domba jadi jalan biasa - bot bisa maju ke ':
-      'After shearing, the sheep tile becomes a normal path - the bot can step ',
+  'Setelah dicukur, petak domba jadi jalan biasa - bot bisa maju ke ': 'After shearing, the sheep tile becomes a normal path - the bot can step ',
   'sana sebelum mencukur domba berikutnya.':
       'there before shearing the next sheep.',
   'Urutan menang: shear, maju, kiri, ulangi_blok(3). Total 4 balok ':
@@ -523,8 +531,7 @@ const Map<String, String> _en = {
       'Climbing without a loop takes 11 blocks - capacity is only 8.',
   'ulangi_blok(3) atau (4) membuat bot kelewat puncak dan jatuh dari ':
       'ulangi_blok(3) or (4) makes the bot overshoot the top and fall off ',
-  'papan. Dua putaran saja yang pas.':
-      'the board. Two laps are just right.',
+  'papan. Dua putaran saja yang pas.': 'the board. Two laps are just right.',
 
   // ── Level 13 ───────────────────────────────────────────────
   'Rumah bab 2 butuh dinding besar: 6 papan membentuk huruf L. ':
@@ -542,8 +549,7 @@ const Map<String, String> _en = {
   'manfaatkan itu: belokan kiri ikut diulang untuk membangun sisi ':
       'use that: the left turn is repeated too to build the ',
   'atas.': 'top side.',
-  'Urutan menang: place, maju, ulangi_blok(4), kiri, place, maju, ':
-      'Winning sequence: place, forward, ulangi_blok(4), left, place, forward, ',
+  'Urutan menang: place, maju, ulangi_blok(4), kiri, place, maju, ': 'Winning sequence: place, forward, ulangi_blok(4), left, place, forward, ',
   'ulangi_blok(2). Total 7 balok untuk 6 papan.':
       'ulangi_blok(2). 7 blocks total for 6 planks.',
   'Loop pertama membangun sisi bawah, loop kedua sisi kanan - ':
@@ -554,13 +560,11 @@ const Map<String, String> _en = {
       'Without loops it takes 14 blocks - capacity is only 9.',
 
   // ── Level 14 ───────────────────────────────────────────────
-  'Ujian akhir bab 2! Lorong sempit ini berisi 2 domba, 2 pohon, dan ':
-      'The chapter 2 final exam! This narrow corridor holds 2 sheep, 2 trees, and ',
+  'Ujian akhir bab 2! Lorong sempit ini berisi 2 domba, 2 pohon, dan ': 'The chapter 2 final exam! This narrow corridor holds 2 sheep, 2 trees, and ',
   'rumah batu di ujungnya. Selesaikan ketiganya dengan TIGA ':
       'a stone house at the end. Complete all three with THREE ',
   'perulangan dalam satu program.': 'loops in one program.',
-  'Susun tiga loop berurutan: shear + maju (2x), destroy + maju (2x), ':
-      'Stack three loops in a row: shear + forward (2x), destroy + forward (2x), ',
+  'Susun tiga loop berurutan: shear + maju (2x), destroy + maju (2x), ': 'Stack three loops in a row: shear + forward (2x), destroy + forward (2x), ',
   'lalu place + maju + kiri (3x). Semuanya mengalir di satu lorong ':
       'then place + forward + left (3x). Everything flows down one corridor ',
   'yang sama.': 'the whole way.',
@@ -706,6 +710,8 @@ const Map<String, String> _en = {
   'Item ini sudah dimiliki.': 'You already own this item.',
   'Koin belum cukup. Butuh ': 'Not enough coins. You need ',
   ' koin.': ' coins.',
+  'Diamond belum cukup. Butuh ': 'Not enough diamonds. You need ',
+  ' diamond.': ' diamonds.',
   ' dibeli & langsung dipakai!': ' purchased & equipped!',
   ' dilepas.': ' removed.',
   ' dipakai!': ' equipped!',

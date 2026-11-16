@@ -13,11 +13,12 @@ part 'profile_screen.dart';
 part 'settings_screen.dart';
 part 'shop_screen.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   AppLang.instance.init(); // bahasa tampilan (Indonesia / English)
   GameAudio.instance.init(); // musik latar + preferensi suara
-  GameProgress.instance.init(); // progres bintang/XP/koin
+  await GameProgress.instance.init(); // progres bintang/XP/koin
+  await _claimPendingChapterRewards();
   runApp(const AlgoCraftApp());
 }
 
@@ -447,40 +448,22 @@ class HomeScreen extends StatelessWidget {
       kLevels.where((l) => GameProgress.instance.starsOf(l.number) > 0).length;
 
   /// Persentase level yang sudah selesai, 0-100.
-  int get _pctDone => kLevels.isEmpty
-      ? 0
-      : ((_doneLevels / kLevels.length) * 100).round();
-
-  /// Nomor level pertama/terakhir bab [bab] (bab 1 = level 1-7,
-  /// bab 2 = level 8-14, dst).
-  int _babFirstLevel(int bab) => 1 + (bab - 1) * 7;
-  int _babLastLevel(int bab) => bab * 7;
+  int get _pctDone =>
+      kLevels.isEmpty ? 0 : ((_doneLevels / kLevels.length) * 100).round();
 
   /// Jumlah level bab [bab] yang sudah selesai.
-  int _babDone(int bab) => kLevels
-      .where(
-        (l) =>
-            l.number >= _babFirstLevel(bab) &&
-            l.number <= _babLastLevel(bab) &&
-            GameProgress.instance.starsOf(l.number) > 0,
-      )
-      .length;
+  int _babDone(int bab) =>
+      chapterLevels(bab)
+          .where((l) => GameProgress.instance.starsOf(l.number) > 0)
+          .length;
 
   /// Total level dalam bab [bab].
-  int _babTotal(int bab) => kLevels
-      .where(
-        (l) => l.number >= _babFirstLevel(bab) && l.number <= _babLastLevel(bab),
-      )
-      .length;
+  int _babTotal(int bab) => chapterLevels(bab).length;
 
   /// Level lanjutan bab [bab]: level belum selesai pertama, atau level
   /// pertama bab itu kalau semuanya sudah tuntas.
   MissionLevel _babNext(int bab) {
-    final pool = kLevels
-        .where(
-          (l) => l.number >= _babFirstLevel(bab) && l.number <= _babLastLevel(bab),
-        )
-        .toList();
+    final pool = chapterLevels(bab);
     if (pool.isEmpty) return kLevels.first;
     for (final l in pool) {
       if (GameProgress.instance.starsOf(l.number) == 0) return l;
@@ -962,10 +945,8 @@ class HomeScreen extends StatelessWidget {
 
   Widget _chapterUnlocked(BuildContext c) {
     return GestureDetector(
-      onTap: () => Navigator.push(
-        c,
-        playfulRoute(ChallengeScreen(level: _babNext(1))),
-      ),
+      onTap: () =>
+          Navigator.push(c, playfulRoute(ChallengeScreen(level: _babNext(1)))),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -1018,7 +999,10 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
                   decoration: BoxDecoration(
                     color: C.green.withValues(alpha: .16),
                     borderRadius: BorderRadius.circular(9),
@@ -1580,7 +1564,70 @@ class MissionLevel {
   /// Jumlah blok minimum untuk menyelesaikan level ini.
   int get parBlocks => par > 0 ? par : distance;
 
+  /// Hadiah koin sesuai bintang yang diraih. Bintang 3 mendapat koin penuh,
+  /// bintang 2 sekitar 60%, dan bintang 1 sekitar 30%.
+  int coinRewardFor(int stars) {
+    final base = reward ~/ 10;
+    if (base <= 0) return 0;
+    final scaled = stars >= 3
+        ? base
+        : stars == 2
+        ? (base * 3) ~/ 5
+        : (base * 3) ~/ 10;
+    return math.max(1, scaled);
+  }
+
   String get tabLabel => tabTitle.isNotEmpty ? tabTitle : title;
+}
+
+// ============================================================
+// BAB / CHAPTER
+// ============================================================
+
+/// Jumlah level dalam satu bab. Bab 1 = level 1-7, bab 2 = level 8-14, dst.
+const kLevelsPerChapter = 7;
+
+/// Nomor bab yang memuat [number].
+int chapterOfLevel(int number) =>
+    number < 1 ? 1 : (number - 1) ~/ kLevelsPerChapter + 1;
+
+/// Nomor level pertama/terakhir bab [bab].
+int chapterFirstLevel(int bab) => 1 + (bab - 1) * kLevelsPerChapter;
+int chapterLastLevel(int bab) => bab * kLevelsPerChapter;
+
+/// Hadiah diamond sekali saat semua level bab [bab] tuntas.
+/// Bab 1 = 10 diamond, bab 2 = 15 diamond, dst.
+int chapterDiamondReward(int bab) => 10 + (bab - 1) * 5;
+
+/// Semua level dalam bab [bab].
+List<MissionLevel> chapterLevels(int bab) => kLevels
+    .where(
+      (l) =>
+          l.number >= chapterFirstLevel(bab) &&
+          l.number <= chapterLastLevel(bab),
+    )
+    .toList();
+
+/// Apakah semua level bab [bab] sudah pernah diselesaikan (minimal 1 bintang)?
+bool isChapterComplete(int bab) {
+  final levels = chapterLevels(bab);
+  return levels.isNotEmpty &&
+      levels.every((l) => GameProgress.instance.starsOf(l.number) > 0);
+}
+
+/// Beri hadiah diamond untuk bab yang sudah tuntas tetapi belum diklaim
+/// (misalnya progres lama sebelum fitur diamond ada). Dipanggil saat start.
+Future<void> _claimPendingChapterRewards() async {
+  if (kLevels.isEmpty) return;
+  final lastChapter = chapterOfLevel(kLevels.last.number);
+  for (var bab = 1; bab <= lastChapter; bab++) {
+    if (GameProgress.instance.isChapterRewarded(bab)) continue;
+    if (!isChapterComplete(bab)) continue;
+    await GameProgress.instance.claimChapterReward(
+      bab,
+      chapterDiamondReward(bab),
+    );
+  }
 }
 
 // ============================================================
@@ -2285,6 +2332,9 @@ class _ChallengeScreenState extends State<ChallengeScreen>
   int _tab = 0; // 0 = Area Kode, 1 = Pratinjau Teks
   bool _running = false;
   bool _success = false;
+  // Jumlah percobaan yang gagal di level ini. Makin sering salah, makin
+  // sedikit bintang & koin yang didapat saat akhirnya berhasil.
+  int _mistakes = 0;
   final Set<int> _chopped = {}; // indeks pohon yang sudah ditebang
   final Set<int> _shorn = {}; // indeks domba yang sudah dicukur
   final List<List<int>> _placed = []; // papan terpasang: [row, col, material]
@@ -2377,10 +2427,24 @@ class _ChallengeScreenState extends State<ChallengeScreen>
   bool _inside(int r, int c) =>
       r >= 0 && r < boardSize && c >= 0 && c < boardSize;
 
-  int get _starsUsed {
+  /// Bintang dari efisiensi blok (aturan lama): 3 kalau program tidak lebih
+  /// panjang dari par, 2 kalau terlalu banyak blok.
+  int get _blockStars {
     final used = _program.length;
     if (used == 0) return 0;
     return used <= lv.parBlocks ? 3 : 2;
+  }
+
+  /// Bintang dari jumlah kesalahan: 0 salah = 3, 1 salah = 2, 2+ salah = 1.
+  int get _mistakeStars {
+    if (_mistakes == 0) return 3;
+    if (_mistakes == 1) return 2;
+    return 1;
+  }
+
+  int get _starsUsed {
+    if (_program.isEmpty) return 0;
+    return math.min(_blockStars, _mistakeStars);
   }
 
   void _resetRobot() {
@@ -2959,6 +3023,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
     setState(() {
       _running = false;
       _success = win;
+      if (!win) _mistakes++;
       _pose = win ? RobotPose.happy : RobotPose.sad;
       _status = win
           ? 'Misi berhasil! Kamu raih $_starsUsed bintang.'
@@ -2971,19 +3036,40 @@ class _ChallengeScreenState extends State<ChallengeScreen>
           : 'Kode selesai, kambing belum tercapai.';
     });
     if (win) {
+      final stars = _starsUsed;
+      final coinGain = lv.coinRewardFor(stars);
       await GameProgress.instance.recordWin(
         number: lv.number,
-        stars: _starsUsed,
+        stars: stars,
         xpGain: lv.reward,
-        coinGain: lv.reward ~/ 10,
+        coinGain: coinGain,
       );
+      // Hadiah diamond hanya sekali per bab, saat level terakhirnya tuntas.
+      var diamondBonus = 0;
+      var completedChapter = 0;
+      final bab = chapterOfLevel(lv.number);
+      if (isChapterComplete(bab)) {
+        final reward = chapterDiamondReward(bab);
+        if (await GameProgress.instance.claimChapterReward(bab, reward)) {
+          diamondBonus = reward;
+          completedChapter = bab;
+        }
+      }
       GameAudio.instance.playSfx('win');
       // Pose berhasil sempat terlihat sebelum layar hasil dibuka.
       await _playAction(const Duration(milliseconds: 650));
       if (!mounted) return;
       Navigator.pushReplacement(
         context,
-        playfulRoute(LevelCompleteScreen(level: lv, stars: _starsUsed)),
+        playfulRoute(
+          LevelCompleteScreen(
+            level: lv,
+            stars: stars,
+            coinsGained: coinGain,
+            diamondsGained: diamondBonus,
+            completedChapter: completedChapter,
+          ),
+        ),
       );
     } else {
       GameAudio.instance.playSfx('fail');
@@ -3063,6 +3149,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
     setState(() {
       _running = false;
       _success = false;
+      if (!ok) _mistakes++;
       _status =
           'Balok $_stepIndex/${_program.length} selesai. Tekan Langkah lagi.';
     });
@@ -5849,6 +5936,8 @@ class LevelMapScreen extends StatelessWidget {
                     'Gerak & Arah',
                     Icons.directions_walk_rounded,
                     C.cyan,
+                    reward: chapterDiamondReward(1),
+                    claimed: prog.isChapterRewarded(1),
                   ),
                 if (levels[i].$1.number == 8)
                   _chapterHeader(
@@ -5856,6 +5945,8 @@ class LevelMapScreen extends StatelessWidget {
                     'Perulangan (Loop)',
                     Icons.repeat_rounded,
                     C.gold,
+                    reward: chapterDiamondReward(2),
+                    claimed: prog.isChapterRewarded(2),
                   ),
                 _levelNode(context, levels[i], i),
               ],
@@ -5935,7 +6026,17 @@ class LevelMapScreen extends StatelessWidget {
   }
 
   /// Judul bab di peta level (BAB 1 / BAB 2).
-  Widget _chapterHeader(String bab, String title, IconData ic, Color col) {
+  ///
+  /// [reward] adalah hadiah diamond saat semua level bab tuntas; [claimed]
+  /// menandai hadiah itu sudah diambil.
+  Widget _chapterHeader(
+    String bab,
+    String title,
+    IconData ic,
+    Color col, {
+    int? reward,
+    bool claimed = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 4),
       child: Row(
@@ -5974,6 +6075,40 @@ class LevelMapScreen extends StatelessWidget {
               ),
             ],
           ),
+          if (reward != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+              decoration: BoxDecoration(
+                color: (claimed ? C.green : C.cyan).withValues(alpha: .13),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(
+                  color: (claimed ? C.green : C.cyan).withValues(alpha: .45),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    claimed
+                        ? Icons.check_circle_rounded
+                        : Icons.diamond_rounded,
+                    size: 11,
+                    color: claimed ? C.green : C.cyan,
+                  ),
+                  const SizedBox(width: 3),
+                  AppText(
+                    claimed ? 'Selesai' : '+$reward',
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: FontWeight.w900,
+                      color: claimed ? C.green : C.cyan,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(width: 12),
           const Expanded(child: Divider(color: C.navyLine)),
         ],
@@ -6054,9 +6189,22 @@ class LevelCompleteScreen extends StatefulWidget {
 
   /// Bintang yang diraih di percobaan ini (0-3) — ditampilkan apa adanya.
   final int stars;
+
+  /// Koin yang benar-benar didapat, menyesuaikan jumlah bintang.
+  final int coinsGained;
+
+  /// Bonus diamond yang baru didapat karena menamatkan bab (0 = tidak ada).
+  final int diamondsGained;
+
+  /// Nomor bab yang baru ditamatkan (0 = tidak ada).
+  final int completedChapter;
+
   const LevelCompleteScreen({
     required this.level,
     required this.stars,
+    this.coinsGained = 0,
+    this.diamondsGained = 0,
+    this.completedChapter = 0,
     super.key,
   });
 
@@ -6241,7 +6389,7 @@ class _LevelCompleteScreenState extends State<LevelCompleteScreen>
                                   ),
                                 ),
                                 AppText(
-                                  '+${widget.level.reward ~/ 10} koin',
+                                  '+${widget.coinsGained} koin',
                                   style: const TextStyle(
                                     color: C.gold,
                                     fontWeight: FontWeight.w900,
@@ -6261,6 +6409,68 @@ class _LevelCompleteScreenState extends State<LevelCompleteScreen>
                               ],
                             ),
                           ),
+                          if (widget.diamondsGained > 0) ...[
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 11,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    C.cyan.withValues(alpha: .24),
+                                    C.purple.withValues(alpha: .24),
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: C.cyan.withValues(alpha: .65),
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: C.cyan.withValues(alpha: .22),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.diamond_rounded,
+                                    size: 22,
+                                    color: C.cyan,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      AppText(
+                                        'BAB ${widget.completedChapter} SELESAI!',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      AppText(
+                                        'Bonus +${widget.diamondsGained} Diamond',
+                                        style: const TextStyle(
+                                          color: C.cyan,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           const SizedBox(height: 24),
                           if (nextLevel != null)
                             BigButton(

@@ -37,7 +37,7 @@ void main() {
       r'''$fr,$fc''',
       r'''$pct%''',
       r'''$r,$c''',
-      r'''+${widget.level.reward ~/ 10} koin''',
+      r'''+${widget.coinsGained} koin''',
       r'''1 detik''',
       r'''2x lagi blok sebelumnya''',
       r'''8.420 Sobat Kode telah menyelesaikan petualangan algoritma bersama!''',

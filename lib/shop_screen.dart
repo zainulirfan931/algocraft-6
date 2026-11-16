@@ -24,7 +24,14 @@ class CostumeItem {
   final String name;
   final CostumeCategory category;
   final IconData icon;
+
+  /// Harga koin. Untuk item eksklusif, harga ini diabaikan dan
+  /// [diamondPrice] yang dipakai.
   final int price;
+
+  /// Harga diamond. Nilai > 0 menandai item eksklusif yang hanya bisa
+  /// dibeli dengan diamond.
+  final int diamondPrice;
   final Color baseColor;
   final Color accentColor;
 
@@ -44,7 +51,14 @@ class CostumeItem {
     this.accentColor, [
     this.variant = 0,
     this.badge,
+    this.diamondPrice = 0,
   ]);
+
+  /// True kalau item ini dibeli dengan diamond, bukan koin.
+  bool get isExclusive => diamondPrice > 0;
+
+  /// Harga yang benar-benar dibayar sesuai mata uangnya.
+  int get effectivePrice => isExclusive ? diamondPrice : price;
 }
 
 /// Katalog lengkap Toko Kostum.
@@ -92,6 +106,7 @@ const kCostumeItems = <CostumeItem>[
     Color(0xFF38E1F0),
     3,
     'Eksklusif',
+    4,
   ),
   CostumeItem(
     'baju_hoodie',
@@ -153,6 +168,7 @@ const kCostumeItems = <CostumeItem>[
     Color(0xFF8B5CF6),
     9,
     'Eksklusif',
+    5,
   ),
 
   // ── Topi (10) ──────────────────────────────────────────────
@@ -196,6 +212,7 @@ const kCostumeItems = <CostumeItem>[
     Color(0xFFFF6B9A),
     3,
     'Eksklusif',
+    4,
   ),
   CostumeItem(
     'topi_cap',
@@ -301,6 +318,7 @@ const kCostumeItems = <CostumeItem>[
     Color(0xFFFF8A2B),
     3,
     'Eksklusif',
+    3,
   ),
   CostumeItem(
     'sepatu_neon',
@@ -447,6 +465,7 @@ const kCostumeItems = <CostumeItem>[
     Color(0xFFF2F6FF),
     3,
     'Eksklusif',
+    5,
   ),
   CostumeItem(
     'sayap_robot',
@@ -521,6 +540,7 @@ const kCostumeItems = <CostumeItem>[
     Color(0xFF9BF0F7),
     4,
     'Eksklusif',
+    4,
   ),
   CostumeItem(
     'akses_masker',
@@ -631,12 +651,19 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
       return;
     }
 
-    final ok = await progress.buyItem(item.id, item.price);
+    final useDiamond = item.isExclusive;
+    final price = item.effectivePrice;
+    final ok = await progress.buyItem(item.id, price, useDiamond: useDiamond);
     if (!mounted) return;
     if (!ok) {
+      final enoughToBuy = useDiamond
+          ? progress.diamonds >= price
+          : progress.coins >= price;
       _snack(
-        progress.coins < item.price
-            ? 'Koin belum cukup. Butuh ${_groupNum(item.price)} koin.'
+        !enoughToBuy
+            ? (useDiamond
+                  ? 'Diamond belum cukup. Butuh ${_groupNum(price)} diamond.'
+                  : 'Koin belum cukup. Butuh ${_groupNum(price)} koin.')
             : 'Item ini sudah dimiliki.',
         C.red,
       );
@@ -1597,20 +1624,26 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
                               ? (worn
                                     ? Icons.check_circle_rounded
                                     : Icons.inventory_2_rounded)
-                              : Icons.monetization_on_rounded,
+                              : (item.isExclusive
+                                    ? Icons.diamond_rounded
+                                    : Icons.monetization_on_rounded),
                           size: 13,
-                          color: owned ? C.cyan : C.gold,
+                          color: owned
+                              ? C.cyan
+                              : (item.isExclusive ? C.cyan : C.gold),
                         ),
                         const SizedBox(width: 3),
                         Expanded(
                           child: AppText(
                             owned
                                 ? (worn ? 'Dipakai' : 'Dimiliki')
-                                : _groupNum(item.price),
+                                : _groupNum(item.effectivePrice),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: owned ? C.cyan : C.gold,
+                              color: owned
+                                  ? C.cyan
+                                  : (item.isExclusive ? C.cyan : C.gold),
                               fontSize: 11,
                               fontWeight: FontWeight.w900,
                             ),

@@ -33,6 +33,9 @@ class GameProgress {
   /// Kostum yang sedang dipakai per kategori (nama kategori → id item).
   final Map<String, String> _equipped = {};
 
+  /// Nomor bab yang hadiah diamondnya sudah pernah diklaim.
+  final Set<int> _diamondChapters = {};
+
   int xp = 0;
   int coins = 0;
   int diamonds = 0;
@@ -72,6 +75,13 @@ class GameProgress {
                   .entries)
             '${e.key}': '${e.value}',
         });
+      _diamondChapters
+        ..clear()
+        ..addAll(
+          ((data['diamondChapters'] as List?) ?? const []).map(
+            (e) => (e as num).toInt(),
+          ),
+        );
       changes.value++;
     } catch (_) {
       // Penyimpanan tidak tersedia — mulai dari awal tanpa mengganggu game.
@@ -127,12 +137,35 @@ class GameProgress {
   /// Id kostum yang sedang dipakai pada [category], atau null kalau kosong.
   String? equippedId(String category) => _equipped[category];
 
-  /// Beli kostum [id] seharga [price] koin. Gagal (return false) kalau
-  /// sudah dimiliki atau koin tidak cukup.
-  Future<bool> buyItem(String id, int price) async {
-    if (_owned.contains(id) || coins < price) return false;
-    coins -= price;
+  /// Beli kostum [id] seharga [price]. Gagal (return false) kalau
+  /// sudah dimiliki atau saldo tidak cukup.
+  ///
+  /// Set [useDiamond] ke `true` untuk membayar dengan diamond (item
+  /// eksklusif), atau biarkan `false` untuk membayar dengan koin.
+  Future<bool> buyItem(String id, int price, {bool useDiamond = false}) async {
+    if (_owned.contains(id)) return false;
+    if (useDiamond) {
+      if (diamonds < price) return false;
+      diamonds -= price;
+    } else {
+      if (coins < price) return false;
+      coins -= price;
+    }
     _owned.add(id);
+    changes.value++;
+    await _save();
+    return true;
+  }
+
+  /// Apakah hadiah diamond untuk bab [bab] sudah pernah diklaim?
+  bool isChapterRewarded(int bab) => _diamondChapters.contains(bab);
+
+  /// Klaim hadiah diamond sekali saat semua level bab [bab] tuntas.
+  /// Return `true` hanya kalau hadiah baru saja diberikan.
+  Future<bool> claimChapterReward(int bab, int amount) async {
+    if (amount <= 0 || _diamondChapters.contains(bab)) return false;
+    _diamondChapters.add(bab);
+    diamonds += amount;
     changes.value++;
     await _save();
     return true;
@@ -159,6 +192,7 @@ class GameProgress {
     _stars.clear();
     _owned.clear();
     _equipped.clear();
+    _diamondChapters.clear();
     xp = 0;
     coins = 0;
     diamonds = 0;
@@ -177,6 +211,7 @@ class GameProgress {
           'xp': xp,
           'coins': coins,
           'diamonds': diamonds,
+          'diamondChapters': _diamondChapters.toList(),
           'stars': {for (final e in _stars.entries) '${e.key}': e.value},
           'owned': _owned.toList(),
           'equipped': _equipped,
