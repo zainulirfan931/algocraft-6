@@ -551,7 +551,7 @@ class HomeScreen extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 4, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 10, 4),
       child: Row(
         children: [
           Expanded(
