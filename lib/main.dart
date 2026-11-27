@@ -1482,6 +1482,11 @@ int _repeatTimes(String id) =>
 const kDr = [-1, 0, 1, 0];
 const kDc = [0, 1, 0, -1];
 
+/// Mulai level ini, semua perintah di palet terbuka.
+/// Pemain harus memilih sendiri balok yang tepat, bukan sekadar memakai
+/// balok yang memang sudah disediakan level.
+const kFullPaletteFromLevel = 3;
+
 // ============================================================
 // MISSION LEVEL MODEL
 // ============================================================
@@ -1605,6 +1610,13 @@ class MissionLevel {
   }
 
   String get tabLabel => tabTitle.isNotEmpty ? tabTitle : title;
+
+  /// Level 1-2 memperkenalkan balok satu per satu. Sejak level 3 seluruh
+  /// perintah tersedia, jadi tantangannya adalah memilih balok yang tepat.
+  bool get fullPaletteOpen => number >= kFullPaletteFromLevel;
+
+  /// Apakah balok [id] boleh dipakai di level ini.
+  bool canUse(String id) => fullPaletteOpen || palette.contains(id);
 }
 
 // ============================================================
@@ -4346,7 +4358,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
           runSpacing: 7,
           children: [
             for (final id in kCmds.keys)
-              _paletteBlock(id, lv.palette.contains(id), feedbackWidth),
+              _paletteBlock(id, lv.canUse(id), feedbackWidth),
           ],
         ),
       ],
