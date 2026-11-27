@@ -15,16 +15,6 @@ class ProfileScreen extends StatelessWidget {
 
   int get _maxStars => kLevels.fold<int>(0, (a, l) => a + l.starTarget);
 
-  Map<CostumeCategory, CostumeItem> _equippedSet(GameProgress progress) {
-    final set = <CostumeCategory, CostumeItem>{};
-    for (final category in CostumeCategory.values) {
-      final id = progress.equippedId(category.name);
-      final item = id == null ? null : kCostumeById[id];
-      if (item != null) set[category] = item;
-    }
-    return set;
-  }
-
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<int>(
@@ -53,9 +43,9 @@ class ProfileScreen extends StatelessWidget {
                     _levelJourney(context, progress),
                     const SizedBox(height: 22),
                     _sectionTitle(
-                      'Koleksi Kostum',
+                      'Koleksi Karakter',
                       trailing:
-                          '${progress.ownedCount}/${kCostumeItems.length}',
+                          '${progress.ownedCharacterCount}/${kCharacters.length}',
                     ),
                     const SizedBox(height: 10),
                     _collectionCard(context, progress),
@@ -159,7 +149,7 @@ class ProfileScreen extends StatelessWidget {
 
   // ── KARTU IDENTITAS ────────────────────────────────────────
   Widget _heroCard(BuildContext context, GameProgress progress) {
-    final equipped = _equippedSet(progress);
+    final character = progress.activeCharacter;
     final rank = _rankName(progress.xp);
     final next = _nextRankXp(progress.xp);
     final floor = _rankFloor(progress.xp);
@@ -198,7 +188,7 @@ class ProfileScreen extends StatelessWidget {
                   const CustomPaint(painter: _PreviewBackdropPainter()),
                   Padding(
                     padding: const EdgeInsets.all(8),
-                    child: CharacterPreview(equipped: equipped),
+                    child: CharacterPreview(sprite: character.sprite),
                   ),
                 ],
               ),
@@ -271,21 +261,62 @@ class ProfileScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const Spacer(),
-              AppText(
-                next == null
-                    ? '${_groupNum(progress.xp)} XP'
-                    : '${_groupNum(progress.xp)} / ${_groupNum(next)} XP',
-                translate: false,
-                style: const TextStyle(
-                  color: C.muted,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
+              const SizedBox(width: 7),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: character.baseColor.withValues(alpha: .18),
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: character.baseColor.withValues(alpha: .5),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.groups_rounded,
+                        size: 13,
+                        color: character.accentColor,
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: AppText(
+                          character.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 7),
+          Align(
+            alignment: Alignment.centerRight,
+            child: AppText(
+              next == null
+                  ? '${_groupNum(progress.xp)} XP'
+                  : '${_groupNum(progress.xp)} / ${_groupNum(next)} XP',
+              translate: false,
+              style: const TextStyle(
+                color: C.muted,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(height: 5),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
@@ -425,10 +456,10 @@ class ProfileScreen extends StatelessWidget {
         label: 'Diamond',
       ),
       (
-        icon: Icons.checkroom_rounded,
+        icon: Icons.groups_rounded,
         color: C.pink,
-        value: '${progress.ownedCount} / ${kCostumeItems.length}',
-        label: 'Kostum Dimiliki',
+        value: '${progress.ownedCharacterCount} / ${kCharacters.length}',
+        label: 'Karakter Dimiliki',
       ),
     ];
 
@@ -604,9 +635,11 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  // ── KOLEKSI KOSTUM ──────────────────────────────────────────
+  // ── KOLEKSI KARAKTER ────────────────────────────────────────
   Widget _collectionCard(BuildContext context, GameProgress progress) {
-    final equipped = _equippedSet(progress);
+    final owned = kCharacters
+        .where((c) => progress.ownsCharacter(c.id))
+        .toList();
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -616,19 +649,36 @@ class ProfileScreen extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: [
-              for (final category in CostumeCategory.values)
-                _collectionChip(category, equipped[category]),
-            ],
+          SizedBox(
+            height: 104,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: owned.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (_, index) => _characterChip(
+                owned[index],
+                progress.activeCharacterId == owned[index].id,
+              ),
+            ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: AppText(
+              'Ketuk karakter untuk memakainya.',
+              style: TextStyle(
+                color: C.dim,
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
             child: BigButton(
-              'Buka Toko Kostum',
+              'Buka Toko Karakter',
               C.blue,
               () => onTab(2),
               icon: Icons.storefront_rounded,
@@ -640,60 +690,94 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _collectionChip(CostumeCategory category, CostumeItem? item) {
-    final color = item?.baseColor ?? C.navyLine;
-    return Container(
-      width: 158,
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: .35)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .16),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(
-              category.icon,
-              size: 15,
-              color: item?.accentColor ?? C.dim,
-            ),
+  Widget _characterChip(GameCharacter character, bool active) {
+    final color = character.baseColor;
+    return GestureDetector(
+      onTap: active
+          ? null
+          : () {
+              GameAudio.instance.playSfx('click');
+              GameProgress.instance.useCharacter(character.id);
+            },
+      child: Container(
+        width: 96,
+        padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .1),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: active ? C.cyan : color.withValues(alpha: .35),
+            width: active ? 1.6 : 1,
           ),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppText(
-                  category.label,
-                  style: const TextStyle(
-                    color: C.dim,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: .4,
-                  ),
+        ),
+        child: Column(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            color.withValues(alpha: .28),
+                            C.navyDeep.withValues(alpha: .2),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: Image.asset(
+                        character.sprite,
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.medium,
+                        errorBuilder: (_, _, _) => Icon(
+                          Icons.person_rounded,
+                          color: character.accentColor,
+                          size: 28,
+                        ),
+                      ),
+                    ),
+                    if (active)
+                      Positioned(
+                        top: 3,
+                        right: 3,
+                        child: Container(
+                          width: 16,
+                          height: 16,
+                          decoration: BoxDecoration(
+                            color: C.cyan.withValues(alpha: .9),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.check_rounded,
+                            size: 11,
+                            color: C.navyDeep,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                AppText(
-                  item?.name ?? 'Belum dipakai',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: item == null ? C.muted : Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 5),
+            AppText(
+              character.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: active ? C.cyan : Colors.white,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -733,10 +817,10 @@ class ProfileScreen extends StatelessWidget {
             done: progress.totalStars >= _maxStars,
           ),
           (
-            icon: Icons.checkroom_rounded,
+            icon: Icons.groups_rounded,
             title: 'Kolektor',
-            description: 'Miliki 10 kostum',
-            done: progress.ownedCount >= 10,
+            description: 'Miliki 5 karakter',
+            done: progress.ownedCharacterCount >= 5,
           ),
         ];
 

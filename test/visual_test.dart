@@ -3,6 +3,8 @@
 // Fokus pengujian ini adalah memastikan penambahan tema, pose, dan animasi
 // tidak merusak tata letak maupun hasil eksekusi program.
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -66,6 +68,29 @@ void main() {
       RobotPose.sad,
     };
     expect(RobotPose.values.toSet().containsAll(wajib), isTrue);
+  });
+
+  test('belok tidak memampatkan sprite karakter', () {
+    // Sprite menghadap penonton di arah selatan (2), menyamping di 1/3,
+    // dan membelakangi di utara (0).
+    expect(bodyYawForDir(2), closeTo(0, 1e-12));
+    expect(bodyYawForDir(1), closeTo(math.pi / 2, 1e-12));
+    expect(bodyYawForDir(3), closeTo(-math.pi / 2, 1e-12));
+
+    // Sprite tetap lebar penuh seperti gambar sumbernya untuk semua arah.
+    expect(bodyTurnScaleX(2), closeTo(1, 1e-12));
+    expect(bodyTurnScaleX(1), closeTo(1, 1e-12));
+    expect(bodyTurnScaleX(3), closeTo(1, 1e-12));
+    expect(bodyTurnScaleX(0), closeTo(1, 1e-12));
+
+    for (var i = 0; i <= 8; i++) {
+      expect(bodyTurnScaleX(2 - i * 0.125).abs(), closeTo(1, 1e-12));
+    }
+
+    // Kemiringan mengikuti arah belok: kanan dan kiri berlawanan.
+    expect(bodyTurnSkew(1), lessThan(0));
+    expect(bodyTurnSkew(3), greaterThan(0));
+    expect(bodyTurnSkew(2), closeTo(0, 1e-12));
   });
 
   for (final lebar in [320.0, 360.0, 430.0, 768.0]) {

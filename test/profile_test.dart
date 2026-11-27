@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:game_irfan/characters.dart';
 import 'package:game_irfan/game_progress.dart';
 import 'package:game_irfan/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,7 +37,7 @@ void main() {
     expect(find.text('AlgoCoder'), findsOneWidget);
     expect(find.text('Total Bintang'), findsOneWidget);
     expect(find.text('Perjalanan Level'), findsOneWidget);
-    expect(find.text('Koleksi Kostum'), findsOneWidget);
+    expect(find.text('Koleksi Karakter'), findsOneWidget);
     expect(find.text('Pencapaian'), findsOneWidget);
     expect(find.text('Pengaturan'), findsOneWidget);
 
@@ -73,6 +74,32 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Profil Petualang'), findsOneWidget);
+  });
+
+  testWidgets('Ketuk karakter di koleksi untuk memakainya', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final progress = GameProgress.instance;
+    progress.reset();
+    progress.coins = 5000;
+    await progress.buyCharacter('karakter_1', 300);
+    expect(progress.activeCharacterId, kStarterCharacterId);
+
+    await tester.pumpWidget(const AlgoCraftApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
+
+    final chip = find.text('Petualang Biru');
+    await tester.ensureVisible(chip);
+    await tester.pumpAndSettle();
+    await tester.tap(chip);
+    await tester.pumpAndSettle();
+
+    expect(progress.activeCharacterId, 'karakter_1');
   });
 
   test('Nama pemain disimpan dan nama kosong kembali ke bawaan', () async {

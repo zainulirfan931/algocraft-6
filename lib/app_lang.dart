@@ -719,6 +719,27 @@ const Map<String, String> _en = {
   'KOIN': 'COINS',
   'DIAMOND': 'DIAMONDS',
 
+  // ── Toko karakter ──────────────────────────────────────────
+  'Toko Karakter': 'Character Shop',
+  'Pilih karakter petualanganmu!': 'Pick your adventure character!',
+  'Katalog Karakter': 'Character Catalog',
+  'Karakter Dimiliki': 'Characters Owned',
+  'Koleksi Karakter': 'Character Collection',
+  'Buka Toko Karakter': 'Open Character Shop',
+  'Ketuk karakter untuk memakainya.': 'Tap a character to use it.',
+  'DIGUNAKAN': 'IN USE',
+  'Digunakan': 'In use',
+  'Ada di koleksi': 'In collection',
+  'Karakter ini sedang dipakai.': 'This character is currently in use.',
+  'Karakter ini ada di koleksimu.': 'This character is in your collection.',
+  'Pratinjau karakter sebelum membeli.':
+      'Preview the character before buying.',
+  'Karakter ini sudah dimiliki.': 'You already own this character.',
+  'Starter': 'Starter',
+  'Spesial': 'Special',
+  'Legendaris': 'Legendary',
+  'Miliki 5 karakter': 'Own 5 characters',
+
   // ── Profil ─────────────────────────────────────────────────
   'Profil': 'Profile',
   'Profil Petualang': 'Adventurer Profile',

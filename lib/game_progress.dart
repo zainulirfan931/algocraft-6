@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'characters.dart';
+
 /// Penyimpanan progres pemain: bintang per level, XP, dan koin.
 ///
 /// - Disimpan sebagai satu JSON di SharedPreferences (kunci `progress_v1`)
@@ -32,6 +34,13 @@ class GameProgress {
 
   /// Kostum yang sedang dipakai per kategori (nama kategori → id item).
   final Map<String, String> _equipped = {};
+
+  /// Id karakter yang sudah dibeli di Toko Karakter (selain karakter
+  /// bawaan yang selalu dimiliki).
+  final Set<String> _ownedCharacters = {};
+
+  /// Id karakter yang sedang dipakai sebagai tokoh utama di arena.
+  String activeCharacterId = kStarterCharacterId;
 
   /// Nomor bab yang hadiah diamondnya sudah pernah diklaim.
   final Set<int> _diamondChapters = {};
@@ -82,6 +91,16 @@ class GameProgress {
             (e) => (e as num).toInt(),
           ),
         );
+      _ownedCharacters
+        ..clear()
+        ..addAll(
+          ((data['ownedCharacters'] as List?) ?? const []).map((e) => '$e'),
+        );
+      final savedActive = (data['activeCharacter'] as String?)?.trim() ?? '';
+      activeCharacterId =
+          savedActive.isNotEmpty && kCharacterById.containsKey(savedActive)
+          ? savedActive
+          : kStarterCharacterId;
       changes.value++;
     } catch (_) {
       // Penyimpanan tidak tersedia — mulai dari awal tanpa mengganggu game.
@@ -99,6 +118,21 @@ class GameProgress {
 
   /// Jumlah kostum yang sudah dimiliki.
   int get ownedCount => _owned.length;
+
+  /// Apakah karakter [id] sudah dimiliki? Karakter bawaan selalu dimiliki.
+  bool ownsCharacter(String id) =>
+      id == kStarterCharacterId || _ownedCharacters.contains(id);
+
+  /// Jumlah karakter yang sudah dimiliki (termasuk karakter bawaan).
+  int get ownedCharacterCount =>
+      kCharacters.where((c) => ownsCharacter(c.id)).length;
+
+  /// Karakter yang sedang dipakai sebagai tokoh utama.
+  GameCharacter get activeCharacter =>
+      kCharacterById[activeCharacterId] ?? kStarterCharacter;
+
+  /// Path sprite karakter yang sedang dipakai (untuk arena).
+  String get activeCharacterSprite => activeCharacter.sprite;
 
   /// Apakah level [number] terbuka? (progresif: butuh bintang level sebelumnya)
   bool isUnlocked(int number) => number <= 1 || starsOf(number - 1) > 0;
@@ -186,12 +220,34 @@ class GameProgress {
     await _save();
   }
 
+  /// Beli karakter [id] seharga [price] koin. Gagal (return false) kalau
+  /// sudah dimiliki atau saldo koin tidak cukup.
+  Future<bool> buyCharacter(String id, int price) async {
+    if (ownsCharacter(id)) return false;
+    if (coins < price) return false;
+    coins -= price;
+    _ownedCharacters.add(id);
+    changes.value++;
+    await _save();
+    return true;
+  }
+
+  /// Pakai karakter [id] sebagai tokoh utama. Karakter harus sudah dimiliki.
+  Future<void> useCharacter(String id) async {
+    if (!ownsCharacter(id) || activeCharacterId == id) return;
+    activeCharacterId = id;
+    changes.value++;
+    await _save();
+  }
+
   /// Hanya untuk test — kembalikan semua progres ke keadaan kosong.
   @visibleForTesting
   void reset() {
     _stars.clear();
     _owned.clear();
     _equipped.clear();
+    _ownedCharacters.clear();
+    activeCharacterId = kStarterCharacterId;
     _diamondChapters.clear();
     xp = 0;
     coins = 0;
@@ -215,6 +271,8 @@ class GameProgress {
           'stars': {for (final e in _stars.entries) '${e.key}': e.value},
           'owned': _owned.toList(),
           'equipped': _equipped,
+          'ownedCharacters': _ownedCharacters.toList(),
+          'activeCharacter': activeCharacterId,
         }),
       );
     } catch (_) {

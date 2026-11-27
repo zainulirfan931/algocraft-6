@@ -5,10 +5,12 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'app_lang.dart';
+import 'characters.dart';
 import 'game_audio.dart';
 import 'game_progress.dart';
 
 part 'arena_visuals.dart';
+part 'equipment.dart';
 part 'profile_screen.dart';
 part 'settings_screen.dart';
 part 'shop_screen.dart';
@@ -506,53 +508,74 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  // ── HEADER: XP, energi, koin, speaker, avatar ──
+  // ── HEADER: XP, koin, volume, setelan, avatar ──
   Widget _header(BuildContext c) {
+    // Pill memakai lebar sesuai isinya seperti tampilan semula. Keduanya
+    // digabung dalam satu grup kiri; Expanded di grup ini menyisakan ruang
+    // sehingga ikon di kanan tetap mentok ke tepi.
+    final xpPill = ValueListenableBuilder<int>(
+      valueListenable: GameProgress.instance.changes,
+      builder: (_, _, _) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [C.orangePop, C.orangeDeep]),
+          borderRadius: BorderRadius.circular(11),
+          boxShadow: [
+            BoxShadow(
+              color: C.orangePop.withValues(alpha: .35),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: AppText(
+          '${GameProgress.instance.xp} XP',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w900,
+            fontSize: 12,
+            letterSpacing: .3,
+          ),
+        ),
+      ),
+    );
+    final coinPill = ValueListenableBuilder<int>(
+      valueListenable: GameProgress.instance.changes,
+      builder: (_, _, _) => _pill(
+        Icons.monetization_on_rounded,
+        C.gold,
+        _groupNum(GameProgress.instance.coins),
+      ),
+    );
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 4, 4),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [C.orangePop, C.orangeDeep],
-              ),
-              borderRadius: BorderRadius.circular(11),
-              boxShadow: [
-                BoxShadow(
-                  color: C.orangePop.withValues(alpha: .35),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: ValueListenableBuilder<int>(
-              valueListenable: GameProgress.instance.changes,
-              builder: (_, _, _) => AppText(
-                '${GameProgress.instance.xp} XP',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 12,
-                  letterSpacing: .3,
-                ),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [xpPill, const SizedBox(width: 7), coinPill],
               ),
             ),
           ),
-          const SizedBox(width: 7),
-          _pill(Icons.bolt_rounded, C.cyan, '100'),
-          const SizedBox(width: 7),
-          ValueListenableBuilder<int>(
-            valueListenable: GameProgress.instance.changes,
-            builder: (_, _, _) => _pill(
-              Icons.monetization_on_rounded,
-              C.gold,
-              _groupNum(GameProgress.instance.coins),
-            ),
-          ),
-          const Spacer(),
+          const SizedBox(width: 8),
           _roundIcon(Icons.settings_rounded, () => showSettingsSheet(c)),
+          const SizedBox(width: 9),
+          ValueListenableBuilder<int>(
+            valueListenable: GameAudio.instance.changes,
+            builder: (_, _, _) => _roundIcon(
+              GameAudio.instance.soundOn
+                  ? Icons.volume_up_rounded
+                  : Icons.volume_off_rounded,
+              () => GameAudio.instance.setSoundOn(!GameAudio.instance.soundOn),
+            ),
+          ),
           const SizedBox(width: 9),
           GestureDetector(
             onTap: () => onTab(3),
@@ -600,12 +623,16 @@ class HomeScreen extends StatelessWidget {
         children: [
           Icon(ic, size: 14, color: col),
           const SizedBox(width: 4),
-          AppText(
-            txt,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w900,
-              fontSize: 12,
+          Flexible(
+            child: AppText(
+              txt,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 12,
+              ),
             ),
           ),
         ],
@@ -2352,7 +2379,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
   // assets/images/domba dan pohon.png: domba tampak samping kanan,
   // pohon tampak belakang. Dipakai di semua level yang punya domba/pohon.
   ui.Image?
-  _karakterImage; // sprite karakter dari assets/images/karakter_depan.png
+  _karakterImage; // sprite karakter aktif (dari Toko Karakter)
   ui.Image? _dombaImage; // sprite domba dari assets/images/domba.png
   ui.Image? _pohonImage; // sprite pohon dari assets/images/pohon.png
 
@@ -2411,7 +2438,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
   /// Muat semua sprite arena sekali, lalu gambar lewat [_ArenaPainter].
   Future<void> _loadArenaAssets() async {
     final images = await Future.wait([
-      loadUiImage('assets/images/karakter_depan.png'),
+      loadUiImage(GameProgress.instance.activeCharacterSprite),
       loadUiImage('assets/images/domba.png'),
       loadUiImage('assets/images/pohon.png'),
     ]);
@@ -3663,12 +3690,9 @@ class _ChallengeScreenState extends State<ChallengeScreen>
   // ── ARENA ──
   Widget _arena() {
     final theme = BoardTheme.of(lv.location);
-    final hat = equippedCostume(CostumeCategory.topi);
-    final shirt = equippedCostume(CostumeCategory.baju);
-    final shoes = equippedCostume(CostumeCategory.sepatu);
-    final scarf = equippedCostume(CostumeCategory.syal);
-    final wings = equippedCostume(CostumeCategory.sayap);
-    final accessory = equippedCostume(CostumeCategory.aksesoris);
+    // Karakter utuh sudah membawa kostum bawaannya di dalam sprite, jadi
+    // arena tidak lagi memasang potongan kostum terpisah.
+    const loadout = EquipLoadout();
     return Container(
       width: double.infinity,
       decoration: _panel(C.navyCard, r: 20),
@@ -3758,7 +3782,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                     final moved = Curves.easeInOutCubic.transform(
                       _actionCtrl.value,
                     );
-                    final turned = Curves.easeOutCubic.transform(
+                    final turned = Curves.easeInOutCubic.transform(
                       _actionCtrl.value,
                     );
                     final row = _fromRow + (_toRow - _fromRow) * moved;
@@ -3801,12 +3825,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                         activeSheep: _activeSheep,
                         activePlank: _activePlank,
                         activePlankMat: _activePlankMat,
-                        hat: hat,
-                        shirt: shirt,
-                        shoes: shoes,
-                        scarf: scarf,
-                        wings: wings,
-                        accessory: accessory,
+                        loadout: loadout,
                       ),
                     );
                   },
@@ -5269,12 +5288,7 @@ class _ArenaPainter extends CustomPainter {
   final int? activeSheep;
   final String? activePlank;
   final int activePlankMat;
-  final CostumeItem? hat;
-  final CostumeItem? shirt;
-  final CostumeItem? shoes;
-  final CostumeItem? scarf;
-  final CostumeItem? wings;
-  final CostumeItem? accessory;
+  final EquipLoadout loadout;
 
   _ArenaPainter({
     required this.size,
@@ -5303,12 +5317,7 @@ class _ArenaPainter extends CustomPainter {
     this.activeSheep,
     this.activePlank,
     this.activePlankMat = 0,
-    this.hat,
-    this.shirt,
-    this.shoes,
-    this.scarf,
-    this.wings,
-    this.accessory,
+    this.loadout = const EquipLoadout(),
   });
 
   bool _placedAt(int r, int c) => placed.any((p) => p[0] == r && p[1] == c);
@@ -5747,12 +5756,7 @@ class _ArenaPainter extends CustomPainter {
             idleT: idleT,
             dir: robotDir,
             sprite: karakter,
-            hat: hat,
-            shirt: shirt,
-            shoes: shoes,
-            scarf: scarf,
-            wings: wings,
-            accessory: accessory,
+            loadout: loadout,
             lift: lift,
           );
           break;
@@ -5818,12 +5822,7 @@ class _ArenaPainter extends CustomPainter {
       old.activeSheep != activeSheep ||
       old.activePlank != activePlank ||
       old.activePlankMat != activePlankMat ||
-      old.hat != hat ||
-      old.shirt != shirt ||
-      old.shoes != shoes ||
-      old.scarf != scarf ||
-      old.wings != wings ||
-      old.accessory != accessory ||
+      old.loadout != loadout ||
       !_sameFlags(old.treesChopped, treesChopped) ||
       !_sameFlags(old.sheepShorn, sheepShorn) ||
       !_sameGrid(old.walls, walls) ||

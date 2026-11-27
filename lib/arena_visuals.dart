@@ -140,15 +140,10 @@ class BoardTheme {
   }
 }
 
-/// Kostum yang sedang dipakai pada [category], atau null bila tidak ada.
-CostumeItem? equippedCostume(CostumeCategory category) {
-  final id = GameProgress.instance.equippedId(category.name);
-  if (id == null) return null;
-  for (final item in kCostumeItems) {
-    if (item.id == id) return item;
-  }
-  return null;
-}
+/// Semua perlengkapan yang sedang dipakai, siap digambar oleh [paintKodi].
+///
+/// Hanya item yang benar-benar dimiliki pemain yang ikut tampil.
+EquipLoadout equippedLoadout() => EquipLoadout.equipped();
 
 // ============================================================
 // B. TRANSISI LAYAR
@@ -182,6 +177,24 @@ Route<T> playfulRoute<T>(Widget page) {
 // ============================================================
 // C. ROBOT KODI — pose, kostum, dan efek
 // ============================================================
+/// Sudut rotasi sumbu-Y (radian) untuk arah hadap logis [dir].
+///
+/// Sprite karakter digambar menghadap penonton saat [dir] == 2 (selatan).
+/// Nilai [dir] boleh pecahan: arena mengirim nilai antara dua arah saat
+/// animasi belok berjalan, sehingga rotasi mengikuti interpolasi tersebut.
+double bodyYawForDir(double dir) => (2.0 - dir) * math.pi / 2.0;
+
+/// Skala horizontal sprite: selalu lebar penuh, seperti gambar sumbernya.
+///
+/// Aset karakter hanya punya tampak depan, jadi belok tidak memampatkan
+/// tubuh mengikuti `cos(yaw)` maupun membalikkannya. Proporsi sprite
+/// dipertahankan agar karakter tidak tampak gepeng.
+double bodyTurnScaleX(double dir) => 1;
+
+/// Kemiringan kecil mengikuti arah belok supaya rotasi tetap terasa
+/// mengarah ke kanan/kiri tanpa perlu memampatkan tubuh secara ekstrem.
+double bodyTurnSkew(double dir) => -0.06 * math.sin(bodyYawForDir(dir));
+
 /// Menggambar Kodi lengkap dengan cincin petak, penunjuk arah, pose,
 /// kostum terpasang, dan efek kecil (kapak, gunting, palu, bintang).
 ///
@@ -196,12 +209,7 @@ void paintKodi(
   required double idleT,
   required double dir,
   required ui.Image? sprite,
-  CostumeItem? hat,
-  CostumeItem? shirt,
-  CostumeItem? shoes,
-  CostumeItem? scarf,
-  CostumeItem? wings,
-  CostumeItem? accessory,
+  EquipLoadout loadout = const EquipLoadout(),
   double lift = 0,
   bool showRing = true,
   bool showArrow = true,
@@ -306,43 +314,93 @@ void paintKodi(
   cv.scale(sx, sy);
   cv.translate(-cx, -(top + h * 0.55));
 
-  // Sayap digambar di belakang tubuh.
-  if (wings != null) {
-    _paintWings(cv, Offset(cx, top + h * 0.55), h, wings);
-  }
+  // ── Rotasi badan mengikuti arah belok ──────────────────────
+  // Seluruh rig digambar di dalam satu transformasi, sehingga kepala,
+  // badan, tangan, kaki, dan kostum ikut berputar bersama. [dir] sudah
+  // berupa nilai pecahan yang di-interpolasi arena selama aksi belok,
+  // jadi perputarannya halus dan arah hadap terakhir tetap bertahan.
+  final bodyPivotY = top + h * 0.55;
+  final turnX = bodyTurnScaleX(dir);
+  final turnSkew = bodyTurnSkew(dir);
+  cv.save();
+  cv.translate(cx, bodyPivotY);
+  cv.scale(turnX, 1);
+  if (turnSkew != 0) cv.skew(turnSkew, 0);
+  cv.translate(-cx, -bodyPivotY);
 
-  if (sprite != null) {
-    final w = h * sprite.width / sprite.height;
-    final dst = Rect.fromLTWH(cx - w / 2, top, w, h);
+  // Rig anchor mengikuti sprite yang benar-benar digambar.
+  final rig = sprite != null ? CharacterRig.sprite : CharacterRig.cartoon;
+  final brush = _EquipBrush(
+    cv: cv,
+    top: Offset(cx, top),
+    h: h,
+    rig: rig,
+    pose: pose,
+    poseT: t,
+    idleT: idleT,
+  );
+  final hasGear = !loadout.isEmpty;
+
+  // Sayap, cape, dan ransel berada di belakang tubuh.
+  if (hasGear) _paintEquipmentBehind(brush, loadout);
+
+  Rect? spriteDst;
+  final bodySprite = sprite;
+  if (bodySprite != null) {
+    final w = h * bodySprite.width / bodySprite.height;
+    spriteDst = Rect.fromLTWH(cx - w / 2, top, w, h);
     cv.drawImageRect(
-      sprite,
-      Rect.fromLTWH(0, 0, sprite.width.toDouble(), sprite.height.toDouble()),
-      dst,
+      bodySprite,
+      Rect.fromLTWH(
+        0,
+        0,
+        bodySprite.width.toDouble(),
+        bodySprite.height.toDouble(),
+      ),
+      spriteDst,
       Paint()..filterQuality = FilterQuality.medium,
     );
   } else {
     _CartoonArt.robot(cv, Offset(cx, top + h * 0.58), scale * 0.58);
   }
 
-  // Overlay kostum mengikuti pose karena berada di kanvas yang sama.
-  if (shirt != null) _paintShirt(cv, Offset(cx, top), h, shirt);
-  if (shoes != null) _paintShoes(cv, Offset(cx, top), h, shoes);
-  if (scarf != null) _paintScarf(cv, Offset(cx, top), h, scarf);
-  if (hat != null) _paintHat(cv, Offset(cx, top), h, hat);
-  if (accessory != null) {
-    _paintSparkle(
-      cv,
-      Offset(cx + h * 0.30, top + h * 0.38),
-      h * 0.05,
-      accessory.accentColor,
-      opacity: .95,
-    );
+  if (hasGear) {
+    // Pakaian yang menempel di badan digambar dalam satu layer, lalu
+    // di-mask dengan alpha sprite. Hasilnya kain selalu mengikuti siluet
+    // tubuh dan tidak pernah tampak sebagai gambar mengambang.
+    if (bodySprite != null && spriteDst != null) {
+      cv.saveLayer(spriteDst.inflate(h * 0.34), Paint());
+      _paintEquipmentBody(brush, loadout);
+      cv.drawImageRect(
+        bodySprite,
+        Rect.fromLTWH(
+          0,
+          0,
+          bodySprite.width.toDouble(),
+          bodySprite.height.toDouble(),
+        ),
+        spriteDst,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..filterQuality = FilterQuality.medium,
+      );
+      cv.restore();
+    } else {
+      _paintEquipmentBody(brush, loadout);
+    }
+
+    // Topi, kacamata, rambut, masker, dan aksesoris wajah di atas tubuh.
+    _paintEquipmentFront(brush, loadout);
   }
 
-  cv.restore();
+  cv.restore(); // akhir rotasi badan
+  cv.restore(); // akhir transformasi pose
 
   // ── Efek aksi di ruang layar ──────────────────────────────
-  final hand = Offset(cx, top + h * 0.55) + dirVec * (scale * 0.16);
+  // Jangkauan tangan ikut menyusut saat badan menyamping supaya kapak,
+  // gunting, dan palu tetap tampak melekat pada tubuh yang berputar.
+  final handReach = scale * 0.16 * (0.65 + 0.35 * turnX.abs());
+  final hand = Offset(cx, top + h * 0.55) + dirVec * handReach;
   switch (pose) {
     case RobotPose.chop:
       _paintAxe(cv, hand, dirVec, scale, t);
@@ -369,173 +427,6 @@ void paintKodi(
       _paintDrop(cv, Offset(cx + h * 0.20, top + h * 0.30), h * 0.05);
       break;
     default:
-      break;
-  }
-}
-
-void _paintWings(Canvas cv, Offset c, double h, CostumeItem item) {
-  final left = Path()
-    ..moveTo(c.dx - h * 0.16, c.dy - h * 0.10)
-    ..quadraticBezierTo(
-      c.dx - h * 0.58,
-      c.dy - h * 0.38,
-      c.dx - h * 0.44,
-      c.dy + h * 0.16,
-    )
-    ..quadraticBezierTo(
-      c.dx - h * 0.30,
-      c.dy + h * 0.06,
-      c.dx - h * 0.14,
-      c.dy + h * 0.10,
-    )
-    ..close();
-  final right = Path()
-    ..moveTo(c.dx + h * 0.16, c.dy - h * 0.10)
-    ..quadraticBezierTo(
-      c.dx + h * 0.58,
-      c.dy - h * 0.38,
-      c.dx + h * 0.44,
-      c.dy + h * 0.16,
-    )
-    ..quadraticBezierTo(
-      c.dx + h * 0.30,
-      c.dy + h * 0.06,
-      c.dx + h * 0.14,
-      c.dy + h * 0.10,
-    )
-    ..close();
-  final fill = Paint()..color = item.baseColor.withValues(alpha: .72);
-  final line = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = h * 0.018
-    ..color = item.accentColor.withValues(alpha: .85);
-  cv.drawPath(left, fill);
-  cv.drawPath(right, fill);
-  cv.drawPath(left, line);
-  cv.drawPath(right, line);
-}
-
-void _paintShirt(Canvas cv, Offset topLeft, double h, CostumeItem item) {
-  final r = RRect.fromRectAndRadius(
-    Rect.fromLTWH(
-      topLeft.dx - h * 0.16,
-      topLeft.dy + h * 0.50,
-      h * 0.32,
-      h * 0.27,
-    ),
-    Radius.circular(h * 0.06),
-  );
-  cv.drawRRect(r, Paint()..color = item.baseColor.withValues(alpha: .58));
-  cv.drawRRect(
-    r,
-    Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = h * 0.015
-      ..color = item.accentColor.withValues(alpha: .9),
-  );
-  cv.drawLine(
-    Offset(topLeft.dx, topLeft.dy + h * 0.56),
-    Offset(topLeft.dx, topLeft.dy + h * 0.72),
-    Paint()
-      ..strokeWidth = h * 0.012
-      ..color = item.accentColor.withValues(alpha: .8),
-  );
-}
-
-void _paintShoes(Canvas cv, Offset topLeft, double h, CostumeItem item) {
-  final y = topLeft.dy + h * 0.90;
-  for (final dx in [-h * 0.10, h * 0.10]) {
-    cv.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: Offset(topLeft.dx + dx, y),
-          width: h * 0.15,
-          height: h * 0.07,
-        ),
-        Radius.circular(h * 0.03),
-      ),
-      Paint()..color = item.baseColor,
-    );
-  }
-}
-
-void _paintScarf(Canvas cv, Offset topLeft, double h, CostumeItem item) {
-  cv.drawRRect(
-    RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: Offset(topLeft.dx, topLeft.dy + h * 0.43),
-        width: h * 0.34,
-        height: h * 0.075,
-      ),
-      Radius.circular(h * 0.035),
-    ),
-    Paint()..color = item.baseColor,
-  );
-  final tail = Path()
-    ..moveTo(topLeft.dx + h * 0.10, topLeft.dy + h * 0.46)
-    ..lineTo(topLeft.dx + h * 0.20, topLeft.dy + h * 0.63)
-    ..lineTo(topLeft.dx + h * 0.13, topLeft.dy + h * 0.64)
-    ..lineTo(topLeft.dx + h * 0.04, topLeft.dy + h * 0.47)
-    ..close();
-  cv.drawPath(tail, Paint()..color = item.accentColor);
-}
-
-void _paintHat(Canvas cv, Offset topLeft, double h, CostumeItem item) {
-  final y = topLeft.dy + h * 0.10;
-  switch (item.variant % 4) {
-    case 1:
-      // Mahkota
-      cv.drawPath(
-        Path()
-          ..moveTo(topLeft.dx - h * 0.16, y + h * 0.05)
-          ..lineTo(topLeft.dx - h * 0.12, y - h * 0.08)
-          ..lineTo(topLeft.dx - h * 0.04, y + h * 0.01)
-          ..lineTo(topLeft.dx, y - h * 0.10)
-          ..lineTo(topLeft.dx + h * 0.04, y + h * 0.01)
-          ..lineTo(topLeft.dx + h * 0.12, y - h * 0.08)
-          ..lineTo(topLeft.dx + h * 0.16, y + h * 0.05)
-          ..close(),
-        Paint()..color = item.baseColor,
-      );
-      break;
-    case 2:
-      // Helm bulat
-      cv.drawArc(
-        Rect.fromCenter(
-          center: Offset(topLeft.dx, y + h * 0.02),
-          width: h * 0.34,
-          height: h * 0.26,
-        ),
-        math.pi,
-        math.pi,
-        true,
-        Paint()..color = item.baseColor,
-      );
-      break;
-    default:
-      // Topi dengan kubah + brim
-      cv.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset(topLeft.dx, y),
-            width: h * 0.22,
-            height: h * 0.15,
-          ),
-          Radius.circular(h * 0.06),
-        ),
-        Paint()..color = item.baseColor,
-      );
-      cv.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset(topLeft.dx, y + h * 0.07),
-            width: h * 0.32,
-            height: h * 0.045,
-          ),
-          Radius.circular(h * 0.02),
-        ),
-        Paint()..color = item.accentColor,
-      );
       break;
   }
 }
@@ -856,12 +747,7 @@ class _KodiPoseStripState extends State<KodiPoseStrip>
 
   @override
   Widget build(BuildContext context) {
-    final hat = equippedCostume(CostumeCategory.topi);
-    final shirt = equippedCostume(CostumeCategory.baju);
-    final shoes = equippedCostume(CostumeCategory.sepatu);
-    final scarf = equippedCostume(CostumeCategory.syal);
-    final wings = equippedCostume(CostumeCategory.sayap);
-    final accessory = equippedCostume(CostumeCategory.aksesoris);
+    final loadout = equippedLoadout();
 
     return SizedBox(
       height: widget.height,
@@ -880,12 +766,7 @@ class _KodiPoseStripState extends State<KodiPoseStrip>
                           t: pose == RobotPose.idle ? 0 : .55,
                           idleT: _idle.value,
                           sprite: _sprite,
-                          hat: hat,
-                          shirt: shirt,
-                          shoes: shoes,
-                          scarf: scarf,
-                          wings: wings,
-                          accessory: accessory,
+                          loadout: loadout,
                         ),
                         size: Size.infinite,
                       ),
@@ -909,18 +790,19 @@ class _KodiPoseStripState extends State<KodiPoseStrip>
   }
 }
 
-/// Pratinjau karakter pemain untuk Toko Kostum dan Profil.
+/// Pratinjau karakter untuk Toko Karakter dan Profil.
 ///
-/// Menggambar sprite permainan yang sama (assets/images/karakter_depan.png)
-/// beserta kostum lewat [paintKodi], sehingga tampilannya selalu sama
-/// dengan karakter di arena. Bila sprite gagal dimuat, [paintKodi] otomatis
-/// memakai robot kartun bawaan.
+/// Menggambar sprite karakter yang sama dengan yang dipakai di arena dengan
+/// proporsi asli sprite (tanpa pemampatan atau putaran turntable), sehingga
+/// tampilannya selalu konsisten dengan gambar sumbernya.
 class CharacterPreview extends StatefulWidget {
-  /// Set kostum yang dikenakan; dipakai apa adanya sehingga Toko bisa
-  /// menggabungkan kostum terpasang dengan item yang sedang dipratinjau.
-  final Map<CostumeCategory, CostumeItem> equipped;
+  /// Path aset sprite karakter (mis. `assets/images/karakter_1.png`).
+  final String sprite;
 
-  const CharacterPreview({required this.equipped, super.key});
+  const CharacterPreview({
+    this.sprite = kStarterCharacterSprite,
+    super.key,
+  });
 
   @override
   State<CharacterPreview> createState() => _CharacterPreviewState();
@@ -932,38 +814,43 @@ class _CharacterPreviewState extends State<CharacterPreview> {
   @override
   void initState() {
     super.initState();
-    loadUiImage('assets/images/karakter_depan.png').then((img) {
-      if (mounted) setState(() => _sprite = img);
-    });
+    _loadSprite();
+  }
+
+  Future<void> _loadSprite() async {
+    final img = await loadUiImage(widget.sprite);
+    if (mounted) setState(() => _sprite = img);
+  }
+
+  @override
+  void didUpdateWidget(covariant CharacterPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.sprite != widget.sprite) {
+      _sprite = null;
+      _loadSprite();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
-      painter: _CharacterPreviewPainter(
-        equipped: widget.equipped,
-        sprite: _sprite,
-      ),
+      painter: _CharacterPreviewPainter(sprite: _sprite),
       size: Size.infinite,
     );
   }
 }
 
 class _CharacterPreviewPainter extends CustomPainter {
-  final Map<CostumeCategory, CostumeItem> equipped;
   final ui.Image? sprite;
 
-  const _CharacterPreviewPainter({
-    required this.equipped,
-    required this.sprite,
-  });
+  const _CharacterPreviewPainter({required this.sprite});
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.width <= 0 || size.height <= 0) return;
-    // Tubuh sprite tingginya 0.78×scale dan sayap melebar ±0.46×scale,
-    // jadi sisakan ruang vertikal dan horizontal yang cukup.
-    final scale = math.min(size.height * 1.15, size.width / .92);
+    // Tubuh sprite tingginya 0.78×scale. Sisakan ruang di atas kepala dan di
+    // samping agar tidak terpotong.
+    final scale = math.min(size.height * 1.01, size.width / .95);
     final ground = Offset(size.width / 2, size.height * .94 - scale * .16);
 
     // Pijakan lembut sebagai pengganti cincin petak arena.
@@ -989,28 +876,15 @@ class _CharacterPreviewPainter extends CustomPainter {
       idleT: 0,
       dir: 2,
       sprite: sprite,
-      hat: equipped[CostumeCategory.topi],
-      shirt: equipped[CostumeCategory.baju],
-      shoes: equipped[CostumeCategory.sepatu],
-      scarf: equipped[CostumeCategory.syal],
-      wings: equipped[CostumeCategory.sayap],
-      accessory: equipped[CostumeCategory.aksesoris],
+      loadout: const EquipLoadout(),
       showRing: false,
       showArrow: false,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _CharacterPreviewPainter oldDelegate) {
-    if (oldDelegate.sprite != sprite) return true;
-    if (oldDelegate.equipped.length != equipped.length) return true;
-    for (final category in CostumeCategory.values) {
-      if (oldDelegate.equipped[category]?.id != equipped[category]?.id) {
-        return true;
-      }
-    }
-    return false;
-  }
+  bool shouldRepaint(covariant _CharacterPreviewPainter oldDelegate) =>
+      oldDelegate.sprite != sprite;
 }
 
 /// Papan pratinjau untuk laporan/tangkapan layar.
@@ -1147,12 +1021,7 @@ class _ArenaShowcaseState extends State<ArenaShowcase> {
                   activeSheep: widget.activeSheep,
                   activePlank: widget.activePlank,
                   activePlankMat: widget.activePlankMat,
-                  hat: equippedCostume(CostumeCategory.topi),
-                  shirt: equippedCostume(CostumeCategory.baju),
-                  shoes: equippedCostume(CostumeCategory.sepatu),
-                  scarf: equippedCostume(CostumeCategory.syal),
-                  wings: equippedCostume(CostumeCategory.sayap),
-                  accessory: equippedCostume(CostumeCategory.aksesoris),
+                  loadout: equippedLoadout(),
                 ),
               ),
             ),
@@ -1168,24 +1037,14 @@ class _PoseCardPainter extends CustomPainter {
   final double t;
   final double idleT;
   final ui.Image? sprite;
-  final CostumeItem? hat;
-  final CostumeItem? shirt;
-  final CostumeItem? shoes;
-  final CostumeItem? scarf;
-  final CostumeItem? wings;
-  final CostumeItem? accessory;
+  final EquipLoadout loadout;
 
   const _PoseCardPainter({
     required this.pose,
     required this.t,
     required this.idleT,
     required this.sprite,
-    this.hat,
-    this.shirt,
-    this.shoes,
-    this.scarf,
-    this.wings,
-    this.accessory,
+    this.loadout = const EquipLoadout(),
   });
 
   @override
@@ -1201,12 +1060,7 @@ class _PoseCardPainter extends CustomPainter {
       idleT: idleT,
       dir: 2,
       sprite: sprite,
-      hat: hat,
-      shirt: shirt,
-      shoes: shoes,
-      scarf: scarf,
-      wings: wings,
-      accessory: accessory,
+      loadout: loadout,
       showRing: true,
       showArrow: false,
     );
@@ -1218,10 +1072,5 @@ class _PoseCardPainter extends CustomPainter {
       old.t != t ||
       old.idleT != idleT ||
       old.sprite != sprite ||
-      old.hat != hat ||
-      old.shirt != shirt ||
-      old.shoes != shoes ||
-      old.scarf != scarf ||
-      old.wings != wings ||
-      old.accessory != accessory;
+      old.loadout != loadout;
 }
