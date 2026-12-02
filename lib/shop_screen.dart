@@ -1671,15 +1671,12 @@ class _CustomizeScreenState extends State<CustomizeScreen> {
 
   Widget _badge(String badge) {
     final special =
-        badge.toLowerCase() == 'legendaris' ||
-        badge.toLowerCase() == 'spesial';
+        badge.toLowerCase() == 'legendaris' || badge.toLowerCase() == 'spesial';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: special
-              ? const [C.purple, C.cyan]
-              : const [C.gold, C.orange],
+          colors: special ? const [C.purple, C.cyan] : const [C.gold, C.orange],
         ),
         borderRadius: BorderRadius.circular(6),
         boxShadow: [

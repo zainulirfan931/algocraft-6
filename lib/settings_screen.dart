@@ -19,10 +19,9 @@ class _SettingsSheet extends StatelessWidget {
     final audio = GameAudio.instance;
     return SafeArea(
       top: false,
-      child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
         child: Container(
-          margin: const EdgeInsets.all(12),
-          constraints: const BoxConstraints(maxWidth: 430),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
@@ -107,11 +106,7 @@ class _SettingsSheet extends StatelessWidget {
               shape: BoxShape.circle,
               border: Border.all(color: C.navyLine),
             ),
-            child: const Icon(
-              Icons.close_rounded,
-              color: C.muted,
-              size: 18,
-            ),
+            child: const Icon(Icons.close_rounded, color: C.muted, size: 18),
           ),
         ),
       ],

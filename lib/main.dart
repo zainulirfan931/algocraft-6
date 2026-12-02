@@ -170,72 +170,39 @@ class _MainShellState extends State<MainShell> {
     ];
 
     return Scaffold(
-      backgroundColor: C.outerBg,
+      backgroundColor: C.navy,
       body: Stack(
         children: [
+          const Positioned.fill(child: ColoredBox(color: C.navy)),
           const Positioned.fill(child: DotPattern()),
-          SafeArea(
-            child: Center(
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 430),
-                margin: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: C.navy,
-                  borderRadius: BorderRadius.circular(28),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: .5),
-                      blurRadius: 30,
-                      offset: const Offset(0, 10),
-                    ),
-                    BoxShadow(
-                      color: C.cyan.withValues(alpha: .12),
-                      blurRadius: 44,
-                      spreadRadius: -8,
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(28),
-                  child: pages[index],
-                ),
-              ),
-            ),
-          ),
+          SafeArea(bottom: false, child: SizedBox.expand(child: pages[index])),
         ],
       ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              // Samakan lebar navigasi dengan container utama (maxWidth 430).
-              constraints: const BoxConstraints(maxWidth: 430),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF070C1D),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: C.navyLine),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: .45),
-                      blurRadius: 18,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFF070C1D),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: C.navyLine),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .45),
+                  blurRadius: 18,
+                  offset: const Offset(0, 5),
                 ),
-                child: Row(
-                  children: [
-                    _navItem(0, Icons.home_rounded, 'Beranda'),
-                    _navItem(1, Icons.map_rounded, 'Peta'),
-                    _navItem(2, Icons.storefront_rounded, 'Toko'),
-                    _navItem(3, Icons.person_rounded, 'Profil'),
-                  ],
-                ),
-              ),
+              ],
+            ),
+            child: Row(
+              children: [
+                _navItem(0, Icons.home_rounded, 'Beranda'),
+                _navItem(1, Icons.map_rounded, 'Peta'),
+                _navItem(2, Icons.storefront_rounded, 'Toko'),
+                _navItem(3, Icons.person_rounded, 'Profil'),
+              ],
             ),
           ),
         ),
@@ -2390,8 +2357,7 @@ class _ChallengeScreenState extends State<ChallengeScreen>
   // Sprite arena diekstrak dari sheet terbaru
   // assets/images/domba dan pohon.png: domba tampak samping kanan,
   // pohon tampak belakang. Dipakai di semua level yang punya domba/pohon.
-  ui.Image?
-  _karakterImage; // sprite karakter aktif (dari Toko Karakter)
+  ui.Image? _karakterImage; // sprite karakter aktif (dari Toko Karakter)
   ui.Image? _dombaImage; // sprite domba dari assets/images/domba.png
   ui.Image? _pohonImage; // sprite pohon dari assets/images/pohon.png
 
@@ -3203,44 +3169,41 @@ class _ChallengeScreenState extends State<ChallengeScreen>
         children: [
           const Positioned.fill(child: DotPattern()),
           SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 430),
-                child: Column(
-                  children: [
-                    _header(),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _levelTabs(),
-                            const SizedBox(height: 10),
-                            _infoPanel(),
-                            const SizedBox(height: 10),
-                            _missionCard(),
-                            const SizedBox(height: 10),
-                            _hintCard(),
-                            const SizedBox(height: 10),
-                            _arena(),
-                            const SizedBox(height: 12),
-                            _controls(),
-                            const SizedBox(height: 14),
-                            _editorTabs(),
-                            const SizedBox(height: 10),
-                            _codePanel(),
-                            const SizedBox(height: 12),
-                            _palette(),
-                            const SizedBox(height: 12),
-                            _quickTip(),
-                          ],
-                        ),
+            child: SizedBox.expand(
+              child: Column(
+                children: [
+                  _header(),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _levelTabs(),
+                          const SizedBox(height: 10),
+                          _infoPanel(),
+                          const SizedBox(height: 10),
+                          _missionCard(),
+                          const SizedBox(height: 10),
+                          _hintCard(),
+                          const SizedBox(height: 10),
+                          _arena(),
+                          const SizedBox(height: 12),
+                          _controls(),
+                          const SizedBox(height: 14),
+                          _editorTabs(),
+                          const SizedBox(height: 10),
+                          _codePanel(),
+                          const SizedBox(height: 12),
+                          _palette(),
+                          const SizedBox(height: 12),
+                          _quickTip(),
+                        ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

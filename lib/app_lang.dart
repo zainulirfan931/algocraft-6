@@ -732,8 +732,7 @@ const Map<String, String> _en = {
   'Ada di koleksi': 'In collection',
   'Karakter ini sedang dipakai.': 'This character is currently in use.',
   'Karakter ini ada di koleksimu.': 'This character is in your collection.',
-  'Pratinjau karakter sebelum membeli.':
-      'Preview the character before buying.',
+  'Pratinjau karakter sebelum membeli.': 'Preview the character before buying.',
   'Karakter ini sudah dimiliki.': 'You already own this character.',
   'Starter': 'Starter',
   'Spesial': 'Special',

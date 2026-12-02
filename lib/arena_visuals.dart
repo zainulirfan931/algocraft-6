@@ -799,10 +799,7 @@ class CharacterPreview extends StatefulWidget {
   /// Path aset sprite karakter (mis. `assets/images/karakter_1.png`).
   final String sprite;
 
-  const CharacterPreview({
-    this.sprite = kStarterCharacterSprite,
-    super.key,
-  });
+  const CharacterPreview({this.sprite = kStarterCharacterSprite, super.key});
 
   @override
   State<CharacterPreview> createState() => _CharacterPreviewState();

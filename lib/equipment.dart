@@ -145,7 +145,11 @@ class CharacterRig {
 
   /// Rig cadangan untuk robot kartun bawaan (dipakai hanya bila sprite gagal
   /// dimuat). Proporsinya mengikuti `_CartoonArt.robot`.
-  static const cartoon = CharacterRig(_kCartoonAnchors, headRadius: .20, bodyWidth: .72);
+  static const cartoon = CharacterRig(
+    _kCartoonAnchors,
+    headRadius: .20,
+    bodyWidth: .72,
+  );
 }
 
 const _kSpriteAnchors = <BodyAnchor, Offset>{
@@ -444,8 +448,15 @@ Path _torsoPath(_EquipBrush g, {double grow = 0}) {
   return p;
 }
 
-Path _legPath(_EquipBrush g, double side, {required double width, required double bottom}) {
-  final thigh = g.anchor(side < 0 ? BodyAnchor.leftThigh : BodyAnchor.rightThigh);
+Path _legPath(
+  _EquipBrush g,
+  double side, {
+  required double width,
+  required double bottom,
+}) {
+  final thigh = g.anchor(
+    side < 0 ? BodyAnchor.leftThigh : BodyAnchor.rightThigh,
+  );
   final ankle = g.at(side * .090, bottom);
   final knee = g.anchor(side < 0 ? BodyAnchor.leftKnee : BodyAnchor.rightKnee);
   final p = Path();
@@ -535,17 +546,8 @@ void _paintWings(_EquipBrush g, CostumeItem item) {
     path.close();
 
     // Isi sayap + outline + urat.
-    _fill(
-      g.cv,
-      path,
-      base.withValues(alpha: translucent ? .55 : .82),
-    );
-    _stroke(
-      g.cv,
-      path,
-      accent.withValues(alpha: .9),
-      g.u(.014),
-    );
+    _fill(g.cv, path, base.withValues(alpha: translucent ? .55 : .82));
+    _stroke(g.cv, path, accent.withValues(alpha: .9), g.u(.014));
     final vein = Path();
     _moveTo(vein, anchor + Offset(side * g.u(.060), -g.u(.010)));
     _lineTo(vein, anchor + Offset(side * g.u(.210), g.u(.055) + lift));
@@ -559,10 +561,7 @@ void _paintWings(_EquipBrush g, CostumeItem item) {
       _paintSparkle(
         g.cv,
         anchor +
-            Offset(
-              math.cos(a) * g.u(.20),
-              math.sin(a) * g.u(.11) - g.u(.05),
-            ),
+            Offset(math.cos(a) * g.u(.20), math.sin(a) * g.u(.11) - g.u(.05)),
         g.u(.022),
         item.accentColor,
         opacity: .7,
@@ -591,7 +590,11 @@ void _paintCape(_EquipBrush g, CostumeItem item) {
     anchor + Offset(g.u(.250), g.u(.080)),
     anchor + Offset(g.u(.145), -g.u(.135)),
   );
-  _quadTo(p, anchor + Offset(0, -g.u(.060)), anchor + Offset(-g.u(.145), -g.u(.135)));
+  _quadTo(
+    p,
+    anchor + Offset(0, -g.u(.060)),
+    anchor + Offset(-g.u(.145), -g.u(.135)),
+  );
   p.close();
   _fill(g.cv, p, _shade(item.baseColor, .18));
   _stroke(g.cv, p, item.accentColor.withValues(alpha: .75), g.u(.012));
@@ -662,23 +665,9 @@ void _paintBackpackStraps(_EquipBrush g, CostumeItem item) {
       g.anchor(side < 0 ? BodyAnchor.leftShoulder : BodyAnchor.rightShoulder) +
           Offset(side * g.u(.035), -g.u(.012)),
     );
-    _quadTo(
-      path,
-      g.at(side * .090, .470),
-      g.at(side * .080, .610),
-    );
-    _stroke(
-      g.cv,
-      path,
-      _shade(item.baseColor, .05),
-      g.u(.030),
-    );
-    _stroke(
-      g.cv,
-      path,
-      item.accentColor.withValues(alpha: .55),
-      g.u(.009),
-    );
+    _quadTo(path, g.at(side * .090, .470), g.at(side * .080, .610));
+    _stroke(g.cv, path, _shade(item.baseColor, .05), g.u(.030));
+    _stroke(g.cv, path, item.accentColor.withValues(alpha: .55), g.u(.009));
   }
 }
 
@@ -742,22 +731,14 @@ void _paintLower(_EquipBrush g, CostumeItem top) {
       final bottom = plan.lower == _LowerKind.pants ? .878 : .930;
       final width = plan.lower == _LowerKind.pants ? .100 : .125;
       for (final side in const [-1.0, 1.0]) {
-        final leg = _legPath(
-          g,
-          side,
-          width: width,
-          bottom: bottom,
-        );
+        final leg = _legPath(g, side, width: width, bottom: bottom);
         _fill(g.cv, leg, base);
         _stroke(g.cv, leg, ink, g.u(.010));
         // Garis lipatan kain.
         _stroke(
           g.cv,
           Path()
-            ..moveTo(
-              g.at(side * .076, .720).dx,
-              g.at(side * .076, .720).dy,
-            )
+            ..moveTo(g.at(side * .076, .720).dx, g.at(side * .076, .720).dy)
             ..lineTo(
               g.at(side * .086, bottom - .020).dx,
               g.at(side * .086, bottom - .020).dy,
@@ -795,11 +776,7 @@ void _paintLower(_EquipBrush g, CostumeItem top) {
           final panel = Path();
           _moveTo(panel, g.at(side * .070, .690));
           _lineTo(panel, g.at(side * .175, .690));
-          _quadTo(
-            panel,
-            g.at(side * .180, .790),
-            g.at(side * .140, .830),
-          );
+          _quadTo(panel, g.at(side * .180, .790), g.at(side * .140, .830));
           _lineTo(panel, g.at(side * .070, .800));
           panel.close();
           _fill(g.cv, panel, _tint(base, .10));
@@ -875,12 +852,7 @@ void _paintTop(_EquipBrush g, CostumeItem item) {
   final collar = Path();
   _moveTo(collar, g.at(-.070, .345));
   _quadTo(collar, g.at(0, .425), g.at(.070, .345));
-  _stroke(
-    g.cv,
-    collar,
-    _tint(accent, .18),
-    g.u(.022),
-  );
+  _stroke(g.cv, collar, _tint(accent, .18), g.u(.022));
   _stroke(g.cv, collar, ink.withValues(alpha: .45), g.u(.006));
 
   // Detail sesuai varian.
@@ -1015,16 +987,20 @@ void _paintSleeve(
   final elbow = g.anchor(
     side < 0 ? BodyAnchor.leftElbow : BodyAnchor.rightElbow,
   );
-  final hand = g.anchor(
-    side < 0 ? BodyAnchor.leftHand : BodyAnchor.rightHand,
-  );
+  final hand = g.anchor(side < 0 ? BodyAnchor.leftHand : BodyAnchor.rightHand);
 
   final start = Offset(shoulder.dx + side * g.u(.012), shoulder.dy + g.u(.020));
   final mid = Offset(elbow.dx + side * g.u(.018), elbow.dy - g.u(.015));
   final end = switch (plan.sleeve) {
     _SleeveLength.short => g.at(side * .158, .495),
-    _SleeveLength.long => Offset(hand.dx - side * g.u(.010), hand.dy - g.u(.030)),
-    _SleeveLength.wide => Offset(hand.dx + side * g.u(.010), hand.dy - g.u(.010)),
+    _SleeveLength.long => Offset(
+      hand.dx - side * g.u(.010),
+      hand.dy - g.u(.030),
+    ),
+    _SleeveLength.wide => Offset(
+      hand.dx + side * g.u(.010),
+      hand.dy - g.u(.010),
+    ),
     _SleeveLength.none => start,
   };
   final width = switch (plan.sleeve) {
@@ -1043,11 +1019,7 @@ void _paintSleeve(
     // Manset di ujung lengan.
     g.cv.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(
-          center: end,
-          width: width * .9,
-          height: g.u(.035),
-        ),
+        Rect.fromCenter(center: end, width: width * .9, height: g.u(.035)),
         Radius.circular(g.u(.014)),
       ),
       Paint()..color = accent.withValues(alpha: .9),
@@ -1055,12 +1027,7 @@ void _paintSleeve(
   }
 }
 
-void _paintEmblem(
-  _EquipBrush g,
-  _Emblem emblem,
-  CostumeItem item,
-  Offset c,
-) {
+void _paintEmblem(_EquipBrush g, _Emblem emblem, CostumeItem item, Offset c) {
   final accent = item.accentColor;
   final r = g.u(.040);
   switch (emblem) {
@@ -1212,9 +1179,7 @@ void _paintShoes(_EquipBrush g, CostumeItem item) {
         );
         final flame = .55 + .45 * math.sin(g.idleT * math.pi * 2 + side).abs();
         final flamePath = Path();
-        final fx = side < 0
-            ? rect.left - g.u(.024)
-            : rect.right + g.u(.024);
+        final fx = side < 0 ? rect.left - g.u(.024) : rect.right + g.u(.024);
         _moveTo(flamePath, Offset(fx, rect.top + g.u(.030)));
         _lineTo(flamePath, Offset(fx + side * g.u(.045) * flame, center.dy));
         _lineTo(flamePath, Offset(fx, rect.top + g.u(.060)));
@@ -1276,10 +1241,7 @@ void _paintScarf(_EquipBrush g, CostumeItem item) {
   if (item.variant.isOdd) {
     for (var i = 0; i < 4; i++) {
       g.cv.drawCircle(
-        Offset(
-          band.left + g.u(.050) + i * g.u(.062),
-          band.center.dy,
-        ),
+        Offset(band.left + g.u(.050) + i * g.u(.062), band.center.dy),
         g.u(.009),
         Paint()..color = accent.withValues(alpha: .9),
       );
@@ -1426,14 +1388,8 @@ void _paintHat(_EquipBrush g, CostumeItem item) {
       _stroke(
         g.cv,
         Path()
-          ..moveTo(
-            headTop.dx - g.u(r * .92),
-            headTop.dy + g.u(.062),
-          )
-          ..lineTo(
-            headTop.dx + g.u(r * .92),
-            headTop.dy + g.u(.062),
-          ),
+          ..moveTo(headTop.dx - g.u(r * .92), headTop.dy + g.u(.062))
+          ..lineTo(headTop.dx + g.u(r * .92), headTop.dy + g.u(.062)),
         accent,
         g.u(.010),
       );
@@ -1519,19 +1475,13 @@ void _paintHat(_EquipBrush g, CostumeItem item) {
         // Tanduk naga.
         for (final side in const [-1.0, 1.0]) {
           final horn = Path();
-          _moveTo(
-            horn,
-            headTop + Offset(side * g.u(r * .80), g.u(.020)),
-          );
+          _moveTo(horn, headTop + Offset(side * g.u(r * .80), g.u(.020)));
           _quadTo(
             horn,
             headTop + Offset(side * g.u(r * 1.25), -g.u(.100)),
             headTop + Offset(side * g.u(r * 1.05), -g.u(.170)),
           );
-          _lineTo(
-            horn,
-            headTop + Offset(side * g.u(r * .86), -g.u(.060)),
-          );
+          _lineTo(horn, headTop + Offset(side * g.u(r * .86), -g.u(.060)));
           horn.close();
           _fill(g.cv, horn, accent);
         }
@@ -1614,8 +1564,7 @@ void _paintHat(_EquipBrush g, CostumeItem item) {
       );
       for (final side in const [-1.0, 1.0]) {
         final cup = Rect.fromCenter(
-          center:
-              headTop + Offset(side * g.u(r * 1.02), g.u(.175)),
+          center: headTop + Offset(side * g.u(r * 1.02), g.u(.175)),
           width: g.u(.075),
           height: g.u(r * .58),
         );
@@ -1730,7 +1679,11 @@ void _paintDome(
   required Color color,
   required Color ink,
 }) {
-  final rect = Rect.fromCenter(center: center, width: width, height: height * 2);
+  final rect = Rect.fromCenter(
+    center: center,
+    width: width,
+    height: height * 2,
+  );
   final p = Path()..addArc(rect, math.pi, math.pi);
   p.close();
   _fill(g.cv, p, color);
@@ -1742,7 +1695,11 @@ void _paintGlasses(_EquipBrush g, CostumeItem item) {
   final r = g.u(.044);
   for (final side in const [-1.0, 1.0]) {
     final c = eye + Offset(side * g.u(.079), 0);
-    g.cv.drawCircle(c, r, Paint()..color = item.accentColor.withValues(alpha: .22));
+    g.cv.drawCircle(
+      c,
+      r,
+      Paint()..color = item.accentColor.withValues(alpha: .22),
+    );
     g.cv.drawCircle(
       c,
       r,
@@ -1789,7 +1746,12 @@ void _paintHeadphones(_EquipBrush g, CostumeItem item) {
     g.cv,
     Path()
       ..moveTo(head.dx - g.u(r * .95), head.dy)
-      ..quadraticBezierTo(head.dx, head.dy - g.u(r * 1.35), head.dx + g.u(r * .95), head.dy),
+      ..quadraticBezierTo(
+        head.dx,
+        head.dy - g.u(r * 1.35),
+        head.dx + g.u(r * .95),
+        head.dy,
+      ),
     _shade(item.baseColor, .25),
     g.u(.030),
   );
@@ -1803,11 +1765,7 @@ void _paintHeadphones(_EquipBrush g, CostumeItem item) {
       RRect.fromRectAndRadius(cup, Radius.circular(g.u(.030))),
       Paint()..color = item.baseColor,
     );
-    g.cv.drawCircle(
-      cup.center,
-      g.u(.020),
-      Paint()..color = item.accentColor,
-    );
+    g.cv.drawCircle(cup.center, g.u(.020), Paint()..color = item.accentColor);
   }
 }
 

@@ -36,8 +36,7 @@ class GameAudio {
   bool _inited = false;
 
   /// True saat berjalan di test widget (FLUTTER_TEST=1).
-  bool get _skip =>
-      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+  bool get _skip => !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
 
   /// Muat preferensi lalu mulai musik. Panggil sekali dari main().
   Future<void> init() async {
