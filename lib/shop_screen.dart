@@ -63,8 +63,9 @@ class CostumeItem {
 
 /// Gambar aset untuk ilustrasi 10 item kategori Baju.
 ///
-/// Diambil satu per satu dari lembar `assets/images/baju .png` (grid 5×2,
-/// urutan kiri→kanan lalu atas→bawah) menjadi `baju_1.png`–`baju_10.png`.
+/// Diambil satu per satu dari lembar `assets/source_images/baju .png`
+/// (grid 5×2, urutan kiri→kanan lalu atas→bawah) menjadi
+/// `baju_1.png`–`baju_10.png`.
 const kBajuArtPaths = <String, String>{
   'baju_kaos': 'assets/images/baju_1.png',
   'baju_jaket': 'assets/images/baju_2.png',
@@ -82,7 +83,7 @@ const kBajuArtPaths = <String, String>{
 /// voxel.
 ///
 /// Sepuluh item kategori [CostumeCategory.baju] memakai potongan gambar
-/// `assets/images/baju .png` masing-masing sebagai ilustrasi kartu toko.
+/// `assets/source_images/baju .png` masing-masing sebagai ilustrasi kartu.
 /// Gambar ini bukan tekstur pakaian: latarnya opak (kartu navy), jadi
 /// pakaian yang dikenakan karakter digambar oleh sistem rig di
 /// `equipment.dart`, bukan dengan menempelkan potongan gambar ini.

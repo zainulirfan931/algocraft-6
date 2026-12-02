@@ -6,15 +6,28 @@ part of 'main.dart';
 // Semua komponen di file ini bersifat presentational: tidak ada satu pun
 // yang mengubah posisi logis, penghitungan bintang, atau hasil eksekusi.
 
+/// Cache hasil decode per path. Sprite arena dipakai berulang kali saat
+/// berpindah level; tanpa cache, setiap halaman level men-decode ulang
+/// gambar yang sama dan membebani memori/GC.
+final Map<String, Future<ui.Image?>> _uiImageCache = {};
+
 /// Memuat gambar UI (PNG) dari bundle tanpa melempar error saat aset hilang.
-Future<ui.Image?> loadUiImage(String path) async {
+Future<ui.Image?> loadUiImage(String path) {
+  return _uiImageCache[path] ??= _decodeUiImage(path);
+}
+
+Future<ui.Image?> _decodeUiImage(String path) async {
   try {
     final data = await rootBundle.load(path);
     final codec = await ui.instantiateImageCodec(
       data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
     );
-    final frame = await codec.getNextFrame();
-    return frame.image;
+    try {
+      final frame = await codec.getNextFrame();
+      return frame.image;
+    } finally {
+      codec.dispose();
+    }
   } catch (_) {
     return null;
   }

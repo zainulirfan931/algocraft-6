@@ -3668,6 +3668,17 @@ class _ChallengeScreenState extends State<ChallengeScreen>
     // Karakter utuh sudah membawa kostum bawaannya di dalam sprite, jadi
     // arena tidak lagi memasang potongan kostum terpisah.
     const loadout = EquipLoadout();
+    // Snapshot visual dihitung sekali per perubahan state, bukan tiap frame
+    // animasi. Sebelumnya list ini dibuat ulang 60x/detik oleh AnimatedBuilder.
+    final treesChopped = [
+      for (var i = 0; i < lv.trees.length; i++) _chopped.contains(i),
+    ];
+    final sheepShorn = [
+      for (var i = 0; i < lv.sheep.length; i++) _shorn.contains(i),
+    ];
+    final placedSnapshot = [
+      for (final p in _placed) [p[0], p[1], p[2]],
+    ];
     return Container(
       width: double.infinity,
       decoration: _panel(C.navyCard, r: 20),
@@ -3770,19 +3781,11 @@ class _ChallengeScreenState extends State<ChallengeScreen>
                         rocks: lv.rocks,
                         bushes: lv.bushes,
                         trees: lv.trees,
-                        treesChopped: [
-                          for (var i = 0; i < lv.trees.length; i++)
-                            _chopped.contains(i),
-                        ],
+                        treesChopped: treesChopped,
                         sheep: lv.sheep,
-                        sheepShorn: [
-                          for (var i = 0; i < lv.sheep.length; i++)
-                            _shorn.contains(i),
-                        ],
+                        sheepShorn: sheepShorn,
                         walls: lv.walls,
-                        placed: [
-                          for (final p in _placed) [p[0], p[1], p[2]],
-                        ],
+                        placed: placedSnapshot,
                         robotRow: row,
                         robotCol: col,
                         robotDir: dir,

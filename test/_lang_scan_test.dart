@@ -460,9 +460,11 @@ void main() {
       r'''selatan, dua berikutnya mengikuti belokan.''',
     ];
     const markers = [' yang ', ' dan ', ' untuk ', ' dengan ', ' ini ', ' itu ', 'balok', 'pohon', 'domba', 'kambing', 'tekan', 'jalan', 'kanan', 'kiri', 'maju', 'rumah', 'dinding', 'papan', 'kayu', 'batu', 'misi', 'level', 'bintang', 'koin', 'kostum', 'beli', 'pakai', 'suara', 'musik', 'bahasa', 'pengaturan', 'toko', 'peta', 'beranda', 'selesai', 'tuntas', 'kunci', 'buka', 'main', 'tambah', 'hapus', 'ulang', 'langkah', 'tunggu', 'tarik', 'seret', 'pilih', 'milik', 'dipakai'];
-    for (final s in samples) {
+    for (final s in samples.where((s) => markers.any(s.contains))) {
       final t = AppLang.instance.translate(s);
       if (t == s) {
+        // Diagnostic sengaja ditampilkan saat audit terjemahan.
+        // ignore: avoid_print
         print('UNCHANGED: $s');
       }
     }

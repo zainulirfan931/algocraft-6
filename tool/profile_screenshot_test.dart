@@ -35,6 +35,7 @@ void main() {
     tester.view.physicalSize = const Size(430, 900);
     tester.view.devicePixelRatio = 1.0;
     final progress = GameProgress.instance;
+    // ignore: invalid_use_of_visible_for_testing_member
     progress.reset();
     progress.xp = 340;
     progress.coins = 420;

@@ -16,10 +16,15 @@ class AppLang {
 
   bool isEnglish = false;
 
+  /// Cache hasil terjemahan. Teks UI sering dibangun ulang (animasi,
+  /// rebuild progres), sedangkan kamus dan pola regex cukup dihitung sekali.
+  final Map<String, String> _cache = {};
+
   Future<void> init() async {
     try {
       final p = await SharedPreferences.getInstance();
       isEnglish = p.getBool(_prefKey) ?? false;
+      _cache.clear();
       changes.value++;
     } catch (_) {
       // Preferensi tidak tersedia — pakai bahasa Indonesia.
@@ -29,6 +34,7 @@ class AppLang {
   Future<void> setEnglish(bool value) async {
     if (isEnglish == value) return;
     isEnglish = value;
+    _cache.clear();
     changes.value++;
     try {
       final p = await SharedPreferences.getInstance();
@@ -43,19 +49,22 @@ class AppLang {
   String translate(String input) {
     if (!isEnglish || input.isEmpty) return input;
 
+    final cached = _cache[input];
+    if (cached != null) return cached;
+
     final exact = _en[input];
-    if (exact != null) return exact;
+    if (exact != null) return _cache[input] = exact;
 
     // Label yang di-uppercase di kode (mis. kategori.toUpperCase()).
     final lower = _enLower[input.toLowerCase()];
     if (lower != null) {
       final allCaps =
           input == input.toUpperCase() && input != input.toLowerCase();
-      return allCaps ? lower.toUpperCase() : lower;
+      return _cache[input] = allCaps ? lower.toUpperCase() : lower;
     }
 
     final dynamic = _translateDynamic(input);
-    if (dynamic != null) return dynamic;
+    if (dynamic != null) return _cache[input] = dynamic;
 
     // Teks yang tersusun dari beberapa potongan (string multi-baris):
     // terjemahkan potongan terpanjang lebih dulu.
@@ -65,7 +74,7 @@ class AppLang {
         out = out.replaceAll(phrase.key, phrase.value);
       }
     }
-    return out;
+    return _cache[input] = out;
   }
 
   /// Pola untuk teks yang mengandung angka/nama dinamis.

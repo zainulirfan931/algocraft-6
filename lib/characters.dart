@@ -10,9 +10,9 @@ import 'package:flutter/material.dart';
 // langsung mengubah tampilan tokoh utama di arena — tanpa perlu memasang
 // item satu per satu.
 //
-// Sumber gambar: `assets/images/10 karakter.png` (dipotong menjadi
+// Sumber gambar: `assets/source_images/10 karakter.png` (dipotong menjadi
 // `karakter_1.png` … `karakter_10.png`) ditambah Kodi bawaan
-// (`karakter_depan.png`).
+// (`karakter_depan.png`). Lembar sumber tidak ikut dibundel ke APK.
 
 /// Kategori karakter di Toko Karakter.
 enum CharacterCategory {
@@ -72,7 +72,7 @@ const String kStarterCharacterId = 'kodi';
 const String kStarterCharacterSprite = 'assets/images/karakter_depan.png';
 
 /// Katalog lengkap Toko Karakter: Kodi bawaan + 10 karakter dari
-/// `assets/images/10 karakter.png`.
+/// `assets/source_images/10 karakter.png`.
 const kCharacters = <GameCharacter>[
   GameCharacter(
     id: kStarterCharacterId,
